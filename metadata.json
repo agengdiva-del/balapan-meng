@@ -1,0 +1,6 @@
+{
+  "name": "APEX HORIZON: GT PRO",
+  "description": "Game balap mobil 3D realistis kelas AAA dengan fisika akurat, cuaca dinamis, siklus siang-malam, 200+ kendaraan, kustomisasi mendalam, dan mode karier kompetitif.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
