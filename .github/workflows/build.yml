@@ -33,8 +33,15 @@ jobs:
 
       - name: Generate Android project & sync
         run: |
-          if [ ! -f "capacitor.config.json" ] && [ ! -f "capacitor.config.ts" ]; then
-            npx cap init "Arjawinangun Racing Pro" "com.arjawinangun.racingpro" --web-dir dist
+          rm -f capacitor.config.ts
+          if [ ! -f "capacitor.config.json" ]; then
+            cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.arjawinangun.racingpro",
+            "appName": "Arjawinangun Racing Pro",
+            "webDir": "dist"
+          }
+          EOF
           fi
           if [ ! -d "android" ]; then
             npx cap add android
