@@ -1,22 +1,59 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Activity,
   Award,
+  Calendar,
   Car,
   Check,
   ChevronDown,
   ChevronUp,
+  CircleDot,
+  CloudFog,
+  CloudLightning,
+  CloudRain,
+  Cog,
+  Coins,
+  Compass,
+  Cpu,
+  Disc,
+  Eye,
+  Feather,
   Flag,
+  Flame,
+  Gauge,
+  Gift,
+  Globe,
+  Hash,
+  Layers,
+  Lightbulb,
   Lock,
+  MapPin,
   Mic,
   MicOff,
+  Moon,
   Palette,
   Play,
+  RefreshCw,
+  Repeat,
+  Scale,
   Search,
+  Shield,
+  ShieldCheck,
   ShoppingCart,
+  SlidersHorizontal,
+  Sparkles,
+  Sun,
+  Sunrise,
+  Sunset,
+  Swords,
+  Tag,
+  Timer,
   Trophy,
   Users,
+  Wind,
   Wrench,
   X,
+  Zap,
 } from 'lucide-react';
 import {
   BATTLE_PASS_REWARDS,
@@ -77,21 +114,99 @@ interface PaddockModalProps {
   onStartCareerEvent: (ev: CareerEvent) => void;
 }
 
-const RACE_MODES: RaceModeType[] = [
-  'Circuit Race',
-  'Sprint Race',
-  'Time Trial',
-  'Endurance Race',
-  'Championship',
-  'Multiplayer Online',
-  'Ranked Match',
-  'Tournament Global',
+const RACE_MODES: Array<{ mode: RaceModeType; label: string; Icon: React.FC<{ className?: string }> }> = [
+  { mode: 'Circuit Race', label: 'Sirkuit', Icon: Flag },
+  { mode: 'Sprint Race', label: 'Sprint', Icon: Zap },
+  { mode: 'Time Trial', label: 'Waktu', Icon: Timer },
+  { mode: 'Endurance Race', label: 'Ketahanan', Icon: Gauge },
+  { mode: 'Championship', label: 'Kejuaraan', Icon: Trophy },
+  { mode: 'Multiplayer Online', label: 'Online', Icon: Users },
+  { mode: 'Ranked Match', label: 'Ranked', Icon: Swords },
+  { mode: 'Tournament Global', label: 'Global', Icon: Globe },
 ];
+
+const WEATHER_OPTIONS: Array<{ value: WeatherType; label: string; Icon: React.FC<{ className?: string }> }> = [
+  { value: 'clear', label: 'Cerah', Icon: Sun },
+  { value: 'rain', label: 'Hujan', Icon: CloudRain },
+  { value: 'storm', label: 'Badai', Icon: CloudLightning },
+  { value: 'fog', label: 'Kabut', Icon: CloudFog },
+];
+
+const TIME_OPTIONS: Array<{ value: TimeOfDay; label: string; Icon: React.FC<{ className?: string }> }> = [
+  { value: 'dawn', label: 'Fajar', Icon: Sunrise },
+  { value: 'noon', label: 'Siang', Icon: Sun },
+  { value: 'sunset', label: 'Senja', Icon: Sunset },
+  { value: 'night', label: 'Malam', Icon: Moon },
+  { value: 'cycle', label: 'Dinamis', Icon: RefreshCw },
+];
+
+const TIRE_OPTIONS: Array<{ value: TireCompound; code: string; color: string; title: string }> = [
+  { value: 'Soft', code: 'S', color: 'text-rose-400', title: 'Soft (Grip Maks)' },
+  { value: 'Medium', code: 'M', color: 'text-amber-400', title: 'Medium (Seimbang)' },
+  { value: 'Hard', code: 'H', color: 'text-slate-200', title: 'Hard (Awet)' },
+  { value: 'Wet', code: 'W', color: 'text-cyan-400', title: 'Wet (Hujan)' },
+];
+
+const AI_OPTIONS: AIDifficulty[] = ['Pemula', 'Amatir', 'Pro', 'Legenda', 'Adaptif'];
+
+const UPGRADE_ICONS: Record<UpgradeKey, React.FC<{ className?: string }>> = {
+  engine: Flame,
+  turbo: Wind,
+  brakes: Disc,
+  suspension: Activity,
+  gearbox: Cog,
+  aero: Layers,
+  tires: CircleDot,
+  ecu: Cpu,
+  weight: Feather,
+};
 
 const PAINT_SWATCHES = [
   '#e11d48', '#f97316', '#facc15', '#10b981', '#06b6d4',
   '#2563eb', '#6366f1', '#a855f7', '#f8fafc', '#1e293b',
 ];
+
+const TrackSilhouetteSVG: React.FC<{ points: Array<[number, number, number]>; active: boolean }> = ({
+  points,
+  active,
+}) => {
+  const polyPoints = useMemo(() => {
+    if (points.length === 0) return '';
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    for (const [x, , z] of points) {
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (z < minZ) minZ = z;
+      if (z > maxZ) maxZ = z;
+    }
+    const span = Math.max(1, maxX - minX, maxZ - minZ);
+    const padX = (span - (maxX - minX)) / 2;
+    const padZ = (span - (maxZ - minZ)) / 2;
+    return points
+      .map(([x, , z]) => {
+        const nx = 8 + ((x - minX + padX) / span) * 44;
+        const nz = 8 + ((z - minZ + padZ) / span) * 44;
+        return `${nx.toFixed(1)},${nz.toFixed(1)}`;
+      })
+      .join(' ');
+  }, [points]);
+
+  return (
+    <svg viewBox="0 0 60 60" className="w-12 h-12 shrink-0 rounded-lg bg-slate-950/75 border border-slate-800 p-1">
+      <polygon
+        points={polyPoints}
+        fill="none"
+        stroke={active ? '#f97316' : '#64748b'}
+        strokeWidth="3.5"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+};
 
 export const PaddockModal: React.FC<PaddockModalProps> = ({
   initialTab,
@@ -141,17 +256,17 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
 
   return (
     <div className="fixed inset-0 pointer-events-none z-30 flex flex-col justify-between p-3 sm:p-5">
-      {/* Top Bar: Tabs + Credits + Close */}
-      <div className="pointer-events-auto mx-auto w-full max-w-6xl bg-[#090d16]/94 border border-slate-700/90 rounded-2xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 shadow-2xl">
+      {/* Top Bar: Icon Tabs + Compact Badges + Close */}
+      <div className="pointer-events-auto mx-auto w-full max-w-6xl bg-[#090d16]/94 border border-slate-700/90 rounded-2xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 shadow-2xl">
         <div className="flex flex-wrap items-center gap-1">
           {(
             [
-              ['race', 'Balapan', Flag],
-              ['career', 'Karier & Sponsor', Award],
-              ['garage', 'Garasi (224)', Car],
-              ['upgrade', 'Upgrade & Tuning', Wrench],
-              ['custom', 'Kustomisasi', Palette],
-              ['online', 'Multiplayer & Pass', Users],
+              ['race', 'Balap', Flag],
+              ['career', 'Karier', Award],
+              ['garage', 'Garasi', Car],
+              ['upgrade', 'Upgrade', Wrench],
+              ['custom', 'Modif', Palette],
+              ['online', 'Online', Users],
             ] as const
           ).map(([key, label, Icon]) => (
             <button
@@ -160,7 +275,7 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
                 setTab(key);
                 setDockCollapsed(false);
               }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-display font-semibold flex items-center gap-1.5 transition-colors ${
+              className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-display font-semibold flex items-center gap-1.5 transition-colors ${
                 tab === key
                   ? 'bg-orange-500 text-slate-950'
                   : 'text-slate-300 hover:bg-slate-800 hover:text-white'
@@ -168,26 +283,41 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
             >
               <Icon className="w-3.5 h-3.5" />
               <span>{label}</span>
+              {key === 'garage' && (
+                <span
+                  className={`text-[10px] font-tech font-bold px-1 rounded tabular-nums ${
+                    tab === 'garage' ? 'bg-slate-950/20 text-slate-950' : 'bg-slate-800 text-slate-400'
+                  }`}
+                >
+                  {VEHICLE_CATALOG.length}
+                </span>
+              )}
             </button>
           ))}
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="text-right leading-tight">
-            <div className="text-[11px] font-tech text-slate-400">
-              Tier {profile.careerTier} · Lv.{profile.level} · {profile.rankedPoints} RP
-            </div>
-            <div className="text-sm font-display italic font-bold text-amber-400 tabular-nums">
-              {profile.credits.toLocaleString('id-ID')} CR
-            </div>
+        <div className="flex items-center gap-2">
+          <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-xl bg-slate-900/90 border border-slate-800 text-[11px] font-tech">
+            <span className="flex items-center gap-1 text-slate-300">
+              <Trophy className="w-3.5 h-3.5 text-orange-400" />
+              T{profile.careerTier}
+            </span>
+            <span className="flex items-center gap-1 text-cyan-300">
+              <Sparkles className="w-3.5 h-3.5" />
+              {profile.level}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-900/90 border border-slate-800 text-xs font-display italic font-bold text-amber-400 tabular-nums">
+            <Coins className="w-3.5 h-3.5" />
+            <span>{profile.credits.toLocaleString('id-ID')}</span>
           </div>
           <button
             onClick={() => setDockCollapsed((c) => !c)}
-            title={dockCollapsed ? 'Tampilkan Panel' : 'Mode Inspeksi 3D'}
-            className="px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-600 text-xs font-tech font-semibold text-slate-200 hover:border-orange-500 flex items-center gap-1"
+            title={dockCollapsed ? 'Buka Panel' : 'Inspeksi 3D'}
+            className="p-1.5 rounded-xl bg-slate-800 border border-slate-600 text-slate-200 hover:border-orange-500 flex items-center gap-1"
           >
-            {dockCollapsed ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-            <span className="hidden sm:inline">{dockCollapsed ? 'Buka' : 'Lihat 3D'}</span>
+            <Eye className="w-4 h-4 text-orange-400" />
+            {dockCollapsed ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
           </button>
           <button
             onClick={onClose}
@@ -199,7 +329,7 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
         </div>
       </div>
 
-      {/* Main Content Area (Docked cleanly at bottom so 3D car remains visible on Custom/Upgrade, or spacious panel for Garage/Career) */}
+      {/* Main Content Area */}
       {!dockCollapsed && (
         <div
           className={`pointer-events-auto mx-auto w-full max-w-6xl bg-[#090d16]/94 border border-slate-700/90 rounded-2xl shadow-2xl overflow-hidden flex flex-col ${
@@ -211,9 +341,10 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
             <div className="p-4 sm:p-5 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 gap-5">
               <div className="lg:col-span-7 space-y-4">
                 <div>
-                  <label className="text-xs font-tech font-semibold text-slate-300 block mb-2">
-                    Pilih Trek Sekitar Arjawinangun (6 Lokasi)
-                  </label>
+                  <div className="flex items-center gap-1.5 text-xs font-tech font-semibold text-slate-300 mb-2">
+                    <MapPin className="w-3.5 h-3.5 text-orange-400" />
+                    <span>Arjawinangun</span>
+                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {TRACK_CATALOG.map((tr) => {
                       const locked = tr.unlockTier > profile.careerTier;
@@ -230,7 +361,7 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
                               timeOfDay: tr.defaultTime,
                             })
                           }
-                          className={`text-left p-3 rounded border transition-colors ${
+                          className={`text-left p-2.5 rounded-xl border transition-colors flex items-center gap-3 ${
                             locked
                               ? 'bg-slate-900/50 border-slate-800 opacity-50 cursor-not-allowed'
                               : selected
@@ -238,14 +369,21 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
                                 : 'bg-slate-900/80 border-slate-800 hover:border-slate-600'
                           }`}
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-display font-bold text-sm text-white truncate">{tr.name}</span>
-                            {locked && <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
+                          <TrackSilhouetteSVG points={tr.controlPoints} active={selected} />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="font-display font-bold text-xs sm:text-sm text-white truncate">
+                                {tr.name}
+                              </span>
+                              {locked && <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
+                            </div>
+                            <div className="text-[11px] font-tech text-orange-400 truncate mt-0.5">{tr.location}</div>
+                            <div className="flex items-center gap-2 text-[10px] font-tech text-slate-400 mt-1 tabular-nums">
+                              <span>{tr.lengthKm} km</span>
+                              <span>·</span>
+                              <span>{tr.lapRecordSec}s</span>
+                            </div>
                           </div>
-                          <div className="text-[11px] font-tech text-orange-400">
-                            {tr.location} · {tr.lengthKm} km
-                          </div>
-                          <p className="text-[11px] text-slate-400 mt-1 line-clamp-2">{tr.description}</p>
                         </button>
                       );
                     })}
@@ -253,144 +391,189 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
                 </div>
 
                 <div>
-                  <label className="text-xs font-tech font-semibold text-slate-300 block mb-2">
-                    Mode Balapan (8 Sistem)
-                  </label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {RACE_MODES.map((m) => (
+                  <div className="flex items-center gap-1.5 text-xs font-tech font-semibold text-slate-300 mb-2">
+                    <Flag className="w-3.5 h-3.5 text-orange-400" />
+                    <span>Mode</span>
+                  </div>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {RACE_MODES.map(({ mode, label, Icon }) => (
                       <button
-                        key={m}
+                        key={mode}
+                        title={mode}
                         onClick={() =>
                           onUpdateRaceConfig({
                             ...raceConfig,
-                            mode: m,
-                            laps: m === 'Endurance Race' ? 6 : m === 'Sprint Race' ? 2 : raceConfig.laps,
-                            gridSize: m === 'Time Trial' ? 1 : m === 'Multiplayer Online' ? 20 : raceConfig.gridSize,
+                            mode,
+                            laps: mode === 'Endurance Race' ? 6 : mode === 'Sprint Race' ? 2 : raceConfig.laps,
+                            gridSize: mode === 'Time Trial' ? 1 : mode === 'Multiplayer Online' ? 20 : raceConfig.gridSize,
                           })
                         }
-                        className={`px-3 py-1.5 rounded-lg text-xs font-tech font-semibold border ${
-                          raceConfig.mode === m
+                        className={`px-2 py-2 rounded-xl text-[11px] font-tech font-semibold border flex items-center justify-center gap-1.5 ${
+                          raceConfig.mode === mode
                             ? 'bg-orange-500 text-slate-950 border-orange-400'
                             : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500'
                         }`}
                       >
-                        {m}
+                        <Icon className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{label}</span>
                       </button>
                     ))}
                   </div>
                 </div>
               </div>
 
-              <div className="lg:col-span-5 space-y-3 bg-slate-900/75 border border-slate-800 rounded-xl p-4">
-                <div className="text-xs font-display italic text-orange-400 font-bold">
-                  Kondisi Lintasan, Cuaca & Fisika
-                </div>
+              {/* Right Panel: Icon Pickers for Weather, Time, Tires, AI, Sliders */}
+              <div className="lg:col-span-5 space-y-3 bg-slate-900/75 border border-slate-800 rounded-xl p-4 flex flex-col justify-between">
+                <div className="space-y-3">
+                  {/* Weather + Time Icon Grids */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <div className="flex items-center gap-1 text-[11px] font-tech text-slate-400 mb-1.5">
+                        <Sun className="w-3.5 h-3.5 text-amber-400" />
+                        <span>Cuaca</span>
+                      </div>
+                      <div className="grid grid-cols-4 gap-1">
+                        {WEATHER_OPTIONS.map(({ value, label, Icon }) => (
+                          <button
+                            key={value}
+                            title={label}
+                            onClick={() => onUpdateRaceConfig({ ...raceConfig, weather: value })}
+                            className={`p-2 rounded-lg border flex items-center justify-center ${
+                              raceConfig.weather === value
+                                ? 'bg-orange-500 text-slate-950 border-orange-400'
+                                : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-600'
+                            }`}
+                          >
+                            <Icon className="w-4 h-4" />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-[11px] font-tech text-slate-400 block mb-1">CUACA REAL-TIME</label>
-                    <select
-                      value={raceConfig.weather}
-                      onChange={(e) => onUpdateRaceConfig({ ...raceConfig, weather: e.target.value as WeatherType })}
-                      className="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white"
-                    >
-                      <option value="clear">Cerah</option>
-                      <option value="rain">Hujan (Aspal Basah)</option>
-                      <option value="storm">Badai Petir</option>
-                      <option value="fog">Kabut Pegunungan</option>
-                    </select>
+                    <div>
+                      <div className="flex items-center gap-1 text-[11px] font-tech text-slate-400 mb-1.5">
+                        <Sunset className="w-3.5 h-3.5 text-orange-400" />
+                        <span>Waktu</span>
+                      </div>
+                      <div className="grid grid-cols-5 gap-1">
+                        {TIME_OPTIONS.map(({ value, label, Icon }) => (
+                          <button
+                            key={value}
+                            title={label}
+                            onClick={() => onUpdateRaceConfig({ ...raceConfig, timeOfDay: value })}
+                            className={`p-2 rounded-lg border flex items-center justify-center ${
+                              raceConfig.timeOfDay === value
+                                ? 'bg-orange-500 text-slate-950 border-orange-400'
+                                : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-600'
+                            }`}
+                          >
+                            <Icon className="w-3.5 h-3.5" />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <label className="text-[11px] font-tech text-slate-400 block mb-1">SIKLUS WAKTU</label>
-                    <select
-                      value={raceConfig.timeOfDay}
-                      onChange={(e) => onUpdateRaceConfig({ ...raceConfig, timeOfDay: e.target.value as TimeOfDay })}
-                      className="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white"
-                    >
-                      <option value="dawn">Fajar</option>
-                      <option value="noon">Siang Terik</option>
-                      <option value="sunset">Senja Emas</option>
-                      <option value="night">Malam Hari</option>
-                      <option value="cycle">Siklus Dinamis Real-Time</option>
-                    </select>
-                  </div>
-                </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-[11px] font-tech text-slate-400 block mb-1">KOMPON BAN</label>
-                    <select
-                      value={raceConfig.tireCompound}
-                      onChange={(e) =>
-                        onUpdateRaceConfig({ ...raceConfig, tireCompound: e.target.value as TireCompound })
-                      }
-                      className="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white"
-                    >
-                      <option value="Soft">Soft (Grip Maksimum)</option>
-                      <option value="Medium">Medium (Seimbang)</option>
-                      <option value="Hard">Hard (Tahan Lama)</option>
-                      <option value="Wet">Wet (Lintasan Hujan)</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="text-[11px] font-tech text-slate-400 block mb-1">KECERDASAN AI</label>
-                    <select
-                      value={raceConfig.difficulty}
-                      onChange={(e) =>
-                        onUpdateRaceConfig({ ...raceConfig, difficulty: e.target.value as AIDifficulty })
-                      }
-                      className="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white"
-                    >
-                      <option value="Pemula">Pemula</option>
-                      <option value="Amatir">Amatir</option>
-                      <option value="Pro">Pro</option>
-                      <option value="Legenda">Legenda</option>
-                      <option value="Adaptif">Adaptif Dinamis</option>
-                    </select>
-                  </div>
-                </div>
+                  {/* Tire Compound + AI */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <div className="flex items-center gap-1 text-[11px] font-tech text-slate-400 mb-1.5">
+                        <CircleDot className="w-3.5 h-3.5 text-cyan-400" />
+                        <span>Ban</span>
+                      </div>
+                      <div className="grid grid-cols-4 gap-1">
+                        {TIRE_OPTIONS.map((t) => (
+                          <button
+                            key={t.value}
+                            title={t.title}
+                            onClick={() => onUpdateRaceConfig({ ...raceConfig, tireCompound: t.value })}
+                            className={`py-1.5 rounded-lg border font-display font-bold text-xs flex items-center justify-center ${
+                              raceConfig.tireCompound === t.value
+                                ? 'bg-orange-500 text-slate-950 border-orange-400'
+                                : `bg-slate-950 border-slate-800 hover:border-slate-600 ${t.color}`
+                            }`}
+                          >
+                            {t.code}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-[11px] font-tech text-slate-400 flex justify-between mb-1">
-                      <span>PUTARAN (LAPS)</span>
-                      <span className="text-white font-bold tabular-nums">{raceConfig.laps}</span>
-                    </label>
-                    <input
-                      type="range"
-                      min={1}
-                      max={10}
-                      value={raceConfig.laps}
-                      onChange={(e) => onUpdateRaceConfig({ ...raceConfig, laps: Number(e.target.value) })}
-                      className="w-full accent-orange-500"
-                    />
+                    <div>
+                      <div className="flex items-center gap-1 text-[11px] font-tech text-slate-400 mb-1.5">
+                        <Cpu className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>AI</span>
+                      </div>
+                      <div className="grid grid-cols-5 gap-1">
+                        {AI_OPTIONS.map((ai, i) => (
+                          <button
+                            key={ai}
+                            title={ai}
+                            onClick={() => onUpdateRaceConfig({ ...raceConfig, difficulty: ai })}
+                            className={`py-1.5 rounded-lg border font-tech font-bold text-[11px] ${
+                              raceConfig.difficulty === ai
+                                ? 'bg-orange-500 text-slate-950 border-orange-400'
+                                : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-600'
+                            }`}
+                          >
+                            {i + 1}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <label className="text-[11px] font-tech text-slate-400 flex justify-between mb-1">
-                      <span>JUMLAH PEMBALAP</span>
-                      <span className="text-white font-bold tabular-nums">{raceConfig.gridSize} Mobil</span>
-                    </label>
-                    <input
-                      type="range"
-                      min={1}
-                      max={20}
-                      value={raceConfig.gridSize}
-                      onChange={(e) => onUpdateRaceConfig({ ...raceConfig, gridSize: Number(e.target.value) })}
-                      className="w-full accent-orange-500"
-                    />
-                  </div>
-                </div>
 
-                <div className="flex items-center justify-between pt-1">
-                  <span className="text-xs font-tech text-slate-300">Transmisi Manual (Q/E)</span>
-                  <button
-                    onClick={onToggleManualGearbox}
-                    className={`px-3 py-1 rounded text-xs font-bold ${
-                      profile.manualGearbox ? 'bg-orange-500 text-slate-950' : 'bg-slate-800 text-slate-300'
-                    }`}
-                  >
-                    {profile.manualGearbox ? 'MANUAL' : 'OTOMATIS'}
-                  </button>
+                  {/* Laps & Grid */}
+                  <div className="grid grid-cols-2 gap-3 pt-1">
+                    <div>
+                      <div className="text-[11px] font-tech text-slate-300 flex items-center justify-between mb-1">
+                        <span className="flex items-center gap-1">
+                          <Repeat className="w-3.5 h-3.5 text-orange-400" /> Lap
+                        </span>
+                        <span className="text-white font-bold tabular-nums">{raceConfig.laps}</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={1}
+                        max={10}
+                        value={raceConfig.laps}
+                        onChange={(e) => onUpdateRaceConfig({ ...raceConfig, laps: Number(e.target.value) })}
+                        className="w-full accent-orange-500"
+                      />
+                    </div>
+                    <div>
+                      <div className="text-[11px] font-tech text-slate-300 flex items-center justify-between mb-1">
+                        <span className="flex items-center gap-1">
+                          <Car className="w-3.5 h-3.5 text-cyan-400" /> Grid
+                        </span>
+                        <span className="text-white font-bold tabular-nums">{raceConfig.gridSize}</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={1}
+                        max={20}
+                        value={raceConfig.gridSize}
+                        onChange={(e) => onUpdateRaceConfig({ ...raceConfig, gridSize: Number(e.target.value) })}
+                        className="w-full accent-orange-500"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Gearbox */}
+                  <div className="flex items-center justify-between pt-1">
+                    <span className="text-xs font-tech text-slate-300 flex items-center gap-1.5">
+                      <Cog className="w-3.5 h-3.5 text-slate-400" />
+                      <span>Gearbox</span>
+                    </span>
+                    <button
+                      onClick={onToggleManualGearbox}
+                      className={`px-3 py-1 rounded-lg text-xs font-bold ${
+                        profile.manualGearbox ? 'bg-orange-500 text-slate-950' : 'bg-slate-800 text-slate-300'
+                      }`}
+                    >
+                      {profile.manualGearbox ? 'Manual' : 'Auto'}
+                    </button>
+                  </div>
                 </div>
 
                 <button
@@ -398,7 +581,7 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
                   className="w-full py-3 mt-2 rounded-xl bg-orange-500 hover:bg-orange-400 text-slate-950 font-display italic font-extrabold flex items-center justify-center gap-2 shadow-lg shadow-orange-500/20"
                 >
                   <Play className="w-5 h-5 fill-current" />
-                  <span>Luncurkan Balapan 3D</span>
+                  <span>Mulai</span>
                 </button>
               </div>
             </div>
@@ -409,12 +592,10 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
             <div className="p-4 sm:p-5 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 gap-5">
               <div className="lg:col-span-8 space-y-3">
                 <div className="flex items-center justify-between">
-                  <h3 className="font-display italic font-bold text-base text-white">
-                    Kejuaraan Karier (Tier {profile.careerTier}/4)
+                  <h3 className="font-display italic font-bold text-base text-white flex items-center gap-2">
+                    <Trophy className="w-4 h-4 text-amber-400" />
+                    <span>Tier {profile.careerTier}/4</span>
                   </h3>
-                  <span className="text-xs font-tech text-slate-400">
-                    Selesaikan event untuk membuka Tier, Mobil & Trek Baru
-                  </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {CAREER_EVENTS.map((ev) => {
@@ -423,7 +604,7 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
                     return (
                       <div
                         key={ev.id}
-                        className={`p-3.5 rounded border flex flex-col justify-between ${
+                        className={`p-3 rounded-xl border flex flex-col justify-between ${
                           locked
                             ? 'bg-slate-900/40 border-slate-800 opacity-55'
                             : done
@@ -434,32 +615,42 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
                         <div>
                           <div className="flex items-center justify-between text-[11px] font-tech uppercase tracking-wider mb-1">
                             <span className="text-orange-400 font-bold">
-                              Tier {ev.tier} · {ev.tierName}
+                              T{ev.tier} · {ev.tierName}
                             </span>
-                            {done && <span className="text-emerald-400 font-bold flex items-center gap-1"><Check className="w-3 h-3" /> Selesai</span>}
+                            {done && <Check className="w-4 h-4 text-emerald-400" />}
                             {locked && <Lock className="w-3.5 h-3.5 text-slate-500" />}
                           </div>
                           <div className="font-display font-bold text-sm text-white">{ev.title}</div>
-                          <div className="text-xs text-slate-400 mt-1">
-                            {ev.mode} · {ev.laps} Lap · {ev.gridSize} Mobil · {ev.difficulty}
+                          <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-slate-400 mt-1.5 font-tech">
+                            <span className="flex items-center gap-1">
+                              <Repeat className="w-3 h-3" /> {ev.laps}
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <Car className="w-3 h-3" /> {ev.gridSize}
+                            </span>
+                            {ev.requiredCategory && (
+                              <span className="text-cyan-300">{ev.requiredCategory}</span>
+                            )}
                           </div>
-                          {ev.requiredCategory && (
-                            <div className="text-[11px] font-tech text-cyan-300 mt-1">
-                              Kategori: {ev.requiredCategory}
-                            </div>
-                          )}
                         </div>
                         <div className="mt-3 pt-2.5 border-t border-slate-800 flex items-center justify-between">
-                          <div className="text-xs font-tech tabular-nums">
-                            <span className="text-amber-400 font-bold">+{ev.rewardCredits.toLocaleString('id-ID')} CR</span>
-                            <span className="text-slate-400 ml-2">+{ev.rewardXp} XP</span>
+                          <div className="text-xs font-tech tabular-nums flex items-center gap-2.5">
+                            <span className="text-amber-400 font-bold flex items-center gap-1">
+                              <Coins className="w-3.5 h-3.5" />
+                              {ev.rewardCredits.toLocaleString('id-ID')}
+                            </span>
+                            <span className="text-cyan-300 flex items-center gap-1">
+                              <Sparkles className="w-3.5 h-3.5" />
+                              {ev.rewardXp}
+                            </span>
                           </div>
                           <button
                             disabled={locked}
                             onClick={() => onStartCareerEvent(ev)}
-                            className="px-3 py-1.5 rounded bg-orange-500 hover:bg-orange-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-display font-bold text-xs"
+                            className="px-3 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-display font-bold text-xs flex items-center gap-1"
                           >
-                            {locked ? 'TERKUNCI' : 'BALAP'}
+                            {locked ? <Lock className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 fill-current" />}
+                            {!locked && <span>Balap</span>}
                           </button>
                         </div>
                       </div>
@@ -468,8 +659,11 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
                 </div>
               </div>
 
-              <div className="lg:col-span-4 space-y-3">
-                <h3 className="font-display italic font-bold text-base text-white">Kontrak Sponsor</h3>
+              <div className="lg:col-span-4 space-y-2.5">
+                <h3 className="font-display italic font-bold text-base text-white flex items-center gap-2">
+                  <Award className="w-4 h-4 text-orange-400" />
+                  <span>Sponsor</span>
+                </h3>
                 {SPONSORS.map((sp) => {
                   const locked = sp.tierRequired > profile.careerTier;
                   const active = profile.activeSponsorId === sp.id;
@@ -478,7 +672,7 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
                       key={sp.id}
                       disabled={locked}
                       onClick={() => onSelectSponsor(sp.id)}
-                      className={`w-full text-left p-3 rounded border transition-colors ${
+                      className={`w-full text-left p-3 rounded-xl border transition-colors ${
                         locked
                           ? 'bg-slate-900/40 border-slate-800 opacity-50'
                           : active
@@ -486,11 +680,28 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
                             : 'bg-slate-900/80 border-slate-800 hover:border-slate-600'
                       }`}
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="font-display font-bold text-sm text-white">{sp.name}</span>
-                        {active && <span className="text-[10px] font-tech bg-orange-500 text-slate-950 px-2 py-0.5 rounded font-bold">AKTIF</span>}
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className="w-2.5 h-6 rounded-full shrink-0"
+                            style={{ backgroundColor: sp.accentColor }}
+                          />
+                          <span className="font-display font-bold text-sm text-white truncate">{sp.name}</span>
+                        </div>
+                        {active ? (
+                          <Check className="w-4 h-4 text-orange-400 shrink-0" />
+                        ) : locked ? (
+                          <Lock className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                        ) : null}
                       </div>
-                      <div className="text-xs text-slate-400 mt-1">{sp.tagline}</div>
+                      <div className="flex items-center gap-3 text-[11px] font-tech text-slate-400 mt-1.5 pl-4 tabular-nums">
+                        <span className="text-amber-400 font-bold flex items-center gap-1">
+                          <Coins className="w-3 h-3" /> +{sp.bonusCreditsPerRace.toLocaleString('id-ID')}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <Trophy className="w-3 h-3" /> P{sp.minPosition}
+                        </span>
+                      </div>
                     </button>
                   );
                 })}
@@ -506,25 +717,27 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
                 <div className="flex flex-wrap gap-1">
                   <button
                     onClick={() => setCategoryFilter('ALL')}
-                    className={`px-2.5 py-1 rounded text-[11px] font-tech font-bold ${
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-tech font-bold flex items-center gap-1 ${
                       categoryFilter === 'ALL' ? 'bg-orange-500 text-slate-950' : 'bg-slate-800 text-slate-300'
                     }`}
                   >
-                    Semua ({VEHICLE_CATALOG.length})
+                    <Car className="w-3 h-3" />
+                    <span>{VEHICLE_CATALOG.length}</span>
                   </button>
                   <button
                     onClick={() => setCategoryFilter('OWNED')}
-                    className={`px-2.5 py-1 rounded text-[11px] font-tech font-bold ${
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-tech font-bold flex items-center gap-1 ${
                       categoryFilter === 'OWNED' ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300'
                     }`}
                   >
-                    Milik Saya ({Object.keys(profile.ownedVehicles).length})
+                    <Check className="w-3 h-3" />
+                    <span>{Object.keys(profile.ownedVehicles).length}</span>
                   </button>
                   {VEHICLE_CATEGORIES.map((cat) => (
                     <button
                       key={cat}
                       onClick={() => setCategoryFilter(cat)}
-                      className={`px-2.5 py-1 rounded text-[11px] font-tech font-bold ${
+                      className={`px-2 py-1 rounded-lg text-[11px] font-tech font-bold ${
                         categoryFilter === cat ? 'bg-orange-500 text-slate-950' : 'bg-slate-800 text-slate-300'
                       }`}
                     >
@@ -537,8 +750,8 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
                   <input
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Cari 224 mobil..."
-                    className="pl-8 pr-3 py-1.5 rounded bg-slate-950 border border-slate-700 text-xs text-white w-48"
+                    placeholder="Cari..."
+                    className="pl-8 pr-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white w-40 sm:w-48"
                   />
                 </div>
               </div>
@@ -554,31 +767,46 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
                       <button
                         key={car.id}
                         onClick={() => onPreviewVehicle(car.id)}
-                        className={`text-left p-3 rounded border transition-colors ${
+                        className={`text-left p-3 rounded-xl border transition-colors ${
                           isPreview
                             ? 'bg-orange-500/15 border-orange-500'
                             : 'bg-slate-900/80 border-slate-800 hover:border-slate-600'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[10px] font-tech uppercase tracking-wider text-orange-400 font-bold">
-                            {car.category} · {car.drivetrain}
-                          </span>
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span
+                              className="w-3 h-3 rounded-full border border-white/40 shrink-0"
+                              style={{ backgroundColor: car.defaultColor }}
+                            />
+                            <span className="text-[10px] font-tech uppercase tracking-wider text-orange-400 font-bold truncate">
+                              {car.category} · {car.drivetrain}
+                            </span>
+                          </div>
                           {isActive ? (
-                            <span className="text-[10px] font-tech px-1.5 py-0.5 rounded bg-emerald-500 text-slate-950 font-bold">
-                              DIGUNAKAN
+                            <span className="text-[10px] font-tech px-1.5 py-0.5 rounded bg-emerald-500 text-slate-950 font-bold flex items-center gap-0.5 shrink-0">
+                              <Check className="w-3 h-3" />
                             </span>
                           ) : owned ? (
-                            <span className="text-[10px] font-tech text-emerald-400 font-bold">DIMILIKI</span>
+                            <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                           ) : (
-                            <span className="text-[11px] font-tech text-amber-400 font-bold tabular-nums">
-                              {car.price.toLocaleString('id-ID')} CR
+                            <span className="text-[11px] font-tech text-amber-400 font-bold tabular-nums flex items-center gap-1 shrink-0">
+                              <Coins className="w-3 h-3" />
+                              {car.price.toLocaleString('id-ID')}
                             </span>
                           )}
                         </div>
-                        <div className="font-display font-bold text-sm text-white truncate mt-0.5">{car.name}</div>
-                        <div className="text-[11px] font-tech text-slate-400 mt-1 tabular-nums">
-                          {car.hp} HP · {car.topSpeedKmh} km/h · {car.weightKg} kg · Sound: {car.engineSound}
+                        <div className="font-display font-bold text-sm text-white truncate mt-1">{car.name}</div>
+                        <div className="flex items-center gap-3 text-[11px] font-tech text-slate-400 mt-1 tabular-nums">
+                          <span className="flex items-center gap-1">
+                            <Flame className="w-3 h-3 text-orange-400" /> {car.hp}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Gauge className="w-3 h-3 text-cyan-400" /> {car.topSpeedKmh}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Scale className="w-3 h-3" /> {car.weightKg}
+                          </span>
                         </div>
                       </button>
                     );
@@ -586,32 +814,34 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
                 </div>
 
                 {/* Selected Car Spec Inspector */}
-                <div className="lg:col-span-4 bg-slate-900/85 border border-slate-800 rounded p-4 flex flex-col justify-between">
+                <div className="lg:col-span-4 bg-slate-900/85 border border-slate-800 rounded-xl p-4 flex flex-col justify-between">
                   <div>
-                    <div className="text-xs font-tech uppercase tracking-widest text-orange-400 font-bold">
-                      {previewSpec.category} · {previewSpec.year}
+                    <div className="flex items-center justify-between text-xs font-tech uppercase tracking-widest text-orange-400 font-bold">
+                      <span>{previewSpec.category}</span>
+                      <span>{previewSpec.drivetrain} · {previewSpec.year}</span>
                     </div>
                     <h3 className="font-display font-black text-lg text-white mt-0.5">{previewSpec.name}</h3>
-                    <div className="text-xs text-slate-400 mb-3">
-                      Suara Mesin: <span className="text-cyan-300 uppercase">{previewSpec.engineSound}</span> ·{' '}
-                      {previewSpec.drivetrain}
-                    </div>
 
-                    <div className="space-y-2 text-xs font-tech">
-                      {[
-                        ['Tenaga Maks', `${activeStats.hp} HP`, Math.min(100, activeStats.hp / 16)],
-                        ['Kecepatan Puncak', `${activeStats.topSpeedKmh} km/h`, Math.min(100, activeStats.topSpeedKmh / 4.5)],
-                        ['Handling', `${activeStats.handling} / 100`, activeStats.handling],
-                        ['Aerodinamika', `${activeStats.downforce} / 100`, activeStats.downforce],
-                        ['Bobot', `${activeStats.weightKg} kg`, Math.max(20, 100 - (activeStats.weightKg - 850) / 10)],
-                      ].map(([label, val, pct]) => (
-                        <div key={String(label)}>
-                          <div className="flex justify-between text-slate-300 tabular-nums">
-                            <span>{label}</span>
+                    <div className="space-y-2.5 text-xs font-tech mt-3">
+                      {(
+                        [
+                          ['hp', Flame, 'Tenaga', `${activeStats.hp} HP`, Math.min(100, activeStats.hp / 16)],
+                          ['spd', Gauge, 'Top Speed', `${activeStats.topSpeedKmh} km/h`, Math.min(100, activeStats.topSpeedKmh / 4.5)],
+                          ['hnd', Compass, 'Handling', `${activeStats.handling}`, activeStats.handling],
+                          ['aro', Wind, 'Aero', `${activeStats.downforce}`, activeStats.downforce],
+                          ['wgt', Scale, 'Bobot', `${activeStats.weightKg} kg`, Math.max(20, 100 - (activeStats.weightKg - 850) / 10)],
+                        ] as const
+                      ).map(([k, Icon, label, val, pct]) => (
+                        <div key={k}>
+                          <div className="flex justify-between text-slate-300 tabular-nums items-center">
+                            <span className="flex items-center gap-1.5">
+                              <Icon className="w-3.5 h-3.5 text-orange-400" />
+                              {label}
+                            </span>
                             <span className="font-bold text-white">{val}</span>
                           </div>
-                          <div className="h-1.5 bg-slate-800 rounded mt-0.5">
-                            <div className="h-full bg-orange-500 rounded" style={{ width: `${Number(pct)}%` }} />
+                          <div className="h-1.5 bg-slate-800 rounded-full mt-1">
+                            <div className="h-full bg-orange-500 rounded-full" style={{ width: `${Number(pct)}%` }} />
                           </div>
                         </div>
                       ))}
@@ -622,18 +852,19 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
                     {activeOwned ? (
                       <button
                         onClick={() => onSelectActiveVehicle(previewSpec.id)}
-                        className="w-full py-2.5 rounded bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-display font-extrabold text-sm tracking-wider"
+                        className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-display font-extrabold text-sm flex items-center justify-center gap-2"
                       >
-                        {profile.activeVehicleId === previewSpec.id ? 'SEDANG DIGUNAKAN' : 'PILIH MOBIL INI'}
+                        <Check className="w-4 h-4" />
+                        <span>{profile.activeVehicleId === previewSpec.id ? 'Aktif' : 'Pilih'}</span>
                       </button>
                     ) : (
                       <button
                         disabled={profile.credits < previewSpec.price}
                         onClick={() => onBuyVehicle(previewSpec)}
-                        className="w-full py-2.5 rounded bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-display font-extrabold text-sm tracking-wider flex items-center justify-center gap-2"
+                        className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-display font-extrabold text-sm flex items-center justify-center gap-2"
                       >
                         <ShoppingCart className="w-4 h-4" />
-                        <span>BELI ({previewSpec.price.toLocaleString('id-ID')} CR)</span>
+                        <span className="tabular-nums">{previewSpec.price.toLocaleString('id-ID')}</span>
                       </button>
                     )}
                   </div>
@@ -646,60 +877,77 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
           {tab === 'upgrade' && (
             <div className="p-4 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 gap-4">
               {!activeOwned ? (
-                <div className="lg:col-span-12 text-center py-6 text-slate-300 text-sm">
-                  Beli kendaraan ini terlebih dahulu di tab Garasi untuk melakukan Upgrade & Tuning.
+                <div className="lg:col-span-12 flex items-center justify-center gap-2 py-6 text-slate-300 text-sm">
+                  <Lock className="w-4 h-4 text-amber-400" />
+                  <span>Beli di Garasi</span>
                 </div>
               ) : (
                 <>
-                  <div className="lg:col-span-8 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div className="lg:col-span-8 grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                     {UPGRADE_METADATA.map((u) => {
                       const lvl = activeOwned.upgrades[u.key];
                       const cost = getUpgradeCost(u.baseCost, lvl, previewSpec.price);
                       const maxed = lvl >= 5;
+                      const UIcon = UPGRADE_ICONS[u.key];
                       return (
-                        <div key={u.key} className="p-2.5 rounded bg-slate-900/85 border border-slate-800 flex flex-col justify-between">
+                        <div key={u.key} className="p-2.5 rounded-xl bg-slate-900/85 border border-slate-800 flex flex-col justify-between">
                           <div>
                             <div className="flex justify-between items-center">
-                              <span className="font-display font-bold text-xs text-white">{u.label}</span>
-                              <span className="text-[11px] font-tech text-orange-400 font-bold">Lv.{lvl}/5</span>
+                              <span className="font-display font-bold text-xs text-white flex items-center gap-1.5">
+                                <UIcon className="w-3.5 h-3.5 text-orange-400" />
+                                {u.label}
+                              </span>
+                              <span className="text-[11px] font-tech text-orange-400 font-bold tabular-nums">
+                                {lvl}/5
+                              </span>
                             </div>
-                            <div className="flex gap-1 my-1.5">
+                            <div className="flex gap-1 my-2">
                               {[1, 2, 3, 4, 5].map((step) => (
                                 <span
                                   key={step}
-                                  className={`h-1.5 flex-1 rounded ${step <= lvl ? 'bg-orange-500' : 'bg-slate-800'}`}
+                                  className={`h-1.5 flex-1 rounded-full ${step <= lvl ? 'bg-orange-500' : 'bg-slate-800'}`}
                                 />
                               ))}
                             </div>
-                            <p className="text-[10px] text-slate-400 leading-tight">{u.shortDesc}</p>
                           </div>
                           <button
                             disabled={maxed || profile.credits < cost}
                             onClick={() => onUpgradePart(previewSpec.id, u.key)}
-                            className="mt-2 w-full py-1.5 rounded bg-slate-800 hover:bg-orange-500 hover:text-slate-950 disabled:opacity-45 text-xs font-tech font-bold text-amber-400 transition-colors tabular-nums"
+                            className="w-full py-1.5 rounded-lg bg-slate-800 hover:bg-orange-500 hover:text-slate-950 disabled:opacity-45 text-xs font-tech font-bold text-amber-400 transition-colors tabular-nums flex items-center justify-center gap-1"
                           >
-                            {maxed ? 'MAKSIMAL' : `UPGRADE ${cost.toLocaleString('id-ID')} CR`}
+                            {maxed ? (
+                              <Check className="w-3.5 h-3.5 text-emerald-400" />
+                            ) : (
+                              <>
+                                <Coins className="w-3 h-3" />
+                                <span>{cost.toLocaleString('id-ID')}</span>
+                              </>
+                            )}
                           </button>
                         </div>
                       );
                     })}
                   </div>
 
-                  <div className="lg:col-span-4 bg-slate-900/85 border border-slate-800 rounded p-3 space-y-2.5">
-                    <div className="text-xs font-tech uppercase tracking-widest text-orange-400 font-bold">
-                      SETUP FISIKA & TUNING
+                  <div className="lg:col-span-4 bg-slate-900/85 border border-slate-800 rounded-xl p-3 space-y-2.5">
+                    <div className="text-xs font-tech uppercase tracking-widest text-orange-400 font-bold flex items-center gap-1.5">
+                      <SlidersHorizontal className="w-3.5 h-3.5" />
+                      <span>Tuning</span>
                     </div>
                     {(
                       [
-                        ['downforceBias', 'Downforce Aero', 'Top Speed', 'Grip Tikungan'],
-                        ['gearRatioBias', 'Rasio Gearbox', 'Akselerasi', 'Top Speed'],
-                        ['suspensionStiffness', 'Kekerasan Suspensi', 'Empuk', 'Kaku Sirkuit'],
-                        ['brakeBalance', 'Distribusi Rem Depan', 'Belakang', 'Depan'],
+                        ['downforceBias', Wind, 'Aero'],
+                        ['gearRatioBias', Cog, 'Gearbox'],
+                        ['suspensionStiffness', Activity, 'Suspensi'],
+                        ['brakeBalance', Disc, 'Rem'],
                       ] as const
-                    ).map(([key, label, low, high]) => (
+                    ).map(([key, TIcon, label]) => (
                       <div key={key}>
-                        <div className="flex justify-between text-[11px] font-tech text-slate-300">
-                          <span>{label}</span>
+                        <div className="flex justify-between text-[11px] font-tech text-slate-300 items-center">
+                          <span className="flex items-center gap-1.5">
+                            <TIcon className="w-3 h-3 text-cyan-400" />
+                            {label}
+                          </span>
                           <span className="text-white font-bold tabular-nums">{activeOwned.tuning[key]}%</span>
                         </div>
                         <input
@@ -710,10 +958,6 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
                           onChange={(e) => onUpdateTuning(previewSpec.id, { [key]: Number(e.target.value) })}
                           className="w-full accent-orange-500"
                         />
-                        <div className="flex justify-between text-[9px] text-slate-500">
-                          <span>{low}</span>
-                          <span>{high}</span>
-                        </div>
                       </div>
                     ))}
                   </div>
@@ -726,15 +970,18 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
           {tab === 'custom' && (
             <div className="p-4 overflow-y-auto">
               {!activeOwned ? (
-                <div className="text-center py-6 text-slate-300 text-sm">
-                  Beli kendaraan ini terlebih dahulu di tab Garasi untuk memodifikasi tampilan 3D.
+                <div className="flex items-center justify-center gap-2 py-6 text-slate-300 text-sm">
+                  <Lock className="w-4 h-4 text-amber-400" />
+                  <span>Beli di Garasi</span>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   {/* Colors */}
                   <div className="space-y-2.5">
                     <div>
-                      <div className="text-[11px] font-tech uppercase text-slate-400 mb-1">WARNA UTAMA BODI</div>
+                      <div className="text-[11px] font-tech uppercase text-slate-400 mb-1 flex items-center gap-1.5">
+                        <Palette className="w-3.5 h-3.5 text-orange-400" /> Bodi
+                      </div>
                       <div className="flex flex-wrap gap-1.5">
                         {PAINT_SWATCHES.map((c) => (
                           <button
@@ -749,7 +996,9 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
                       </div>
                     </div>
                     <div>
-                      <div className="text-[11px] font-tech uppercase text-slate-400 mb-1">WARNA AKSEN / LIVERY</div>
+                      <div className="text-[11px] font-tech uppercase text-slate-400 mb-1 flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 text-cyan-400" /> Aksen
+                      </div>
                       <div className="flex flex-wrap gap-1.5">
                         {PAINT_SWATCHES.map((c) => (
                           <button
@@ -765,7 +1014,7 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className="text-[10px] font-tech text-slate-400 block">CAT METALIK</label>
+                        <label className="text-[10px] font-tech text-slate-400 block">Metalik</label>
                         <input
                           type="range"
                           min={0}
@@ -778,7 +1027,7 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="text-[10px] font-tech text-slate-400 block">KILAP / MATTE</label>
+                        <label className="text-[10px] font-tech text-slate-400 block">Kilap</label>
                         <input
                           type="range"
                           min={5}
@@ -796,51 +1045,58 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
                   {/* Livery, Body Kit, Rims */}
                   <div className="space-y-2">
                     <div>
-                      <label className="text-[11px] font-tech uppercase text-slate-400 block mb-1">POLA LIVERY</label>
+                      <label className="text-[11px] font-tech uppercase text-slate-400 flex items-center gap-1 mb-1">
+                        <Layers className="w-3.5 h-3.5 text-orange-400" /> Livery
+                      </label>
                       <select
                         value={activeOwned.customization.livery}
                         onChange={(e) =>
                           onUpdateCustomization(previewSpec.id, { livery: e.target.value as LiveryPattern })
                         }
-                        className="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white"
+                        className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
                       >
-                        <option value="mp4x-concept">MP4-X Concept Prototype</option>
-                        <option value="solid">Solid Bersih</option>
-                        <option value="racing-stripes">Racing Stripes Ganda</option>
-                        <option value="dual-tone">Dual Tone Diagonal</option>
-                        <option value="carbon-hood">Kap Mesin Karbon</option>
-                        <option value="apex-gp">Apex GP Motorsport</option>
-                        <option value="neon-circuit">Neon Circuit Tech</option>
+                        <option value="gt3-motorsport">GT3 Motorsport</option>
+                        <option value="mp4x-concept">MP4-X Concept</option>
+                        <option value="solid">Solid</option>
+                        <option value="racing-stripes">Racing Stripes</option>
+                        <option value="dual-tone">Dual Tone</option>
+                        <option value="carbon-hood">Carbon Hood</option>
+                        <option value="apex-gp">Apex GP</option>
+                        <option value="neon-circuit">Neon Circuit</option>
                       </select>
                     </div>
                     <div>
-                      <label className="text-[11px] font-tech uppercase text-slate-400 block mb-1">BODY KIT & SPOILER</label>
+                      <label className="text-[11px] font-tech uppercase text-slate-400 flex items-center gap-1 mb-1">
+                        <Car className="w-3.5 h-3.5 text-cyan-400" /> Body Kit
+                      </label>
                       <select
                         value={activeOwned.customization.bodyKit}
                         onChange={(e) =>
                           onUpdateCustomization(previewSpec.id, { bodyKit: e.target.value as BodyKitStyle })
                         }
-                        className="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white"
+                        className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
                       >
-                        <option value="stock">Standar Pabrikan</option>
-                        <option value="street-aero">Street Aero Kit</option>
-                        <option value="widebody-gt">Widebody GT Pro</option>
-                        <option value="endurance-carbon">Endurance Carbon Wing</option>
+                        <option value="stock">Standar</option>
+                        <option value="street-aero">Street Aero</option>
+                        <option value="widebody-gt">Widebody GT</option>
+                        <option value="endurance-carbon">Endurance Carbon</option>
                       </select>
                     </div>
                     <div>
-                      <label className="text-[11px] font-tech uppercase text-slate-400 block mb-1">MODEL VELG</label>
+                      <label className="text-[11px] font-tech uppercase text-slate-400 flex items-center gap-1 mb-1">
+                        <CircleDot className="w-3.5 h-3.5 text-amber-400" /> Velg
+                      </label>
                       <select
                         value={activeOwned.customization.rimStyle}
                         onChange={(e) =>
                           onUpdateCustomization(previewSpec.id, { rimStyle: e.target.value as RimStyle })
                         }
-                        className="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white"
+                        className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
                       >
-                        <option value="5-spoke">5-Spoke Forged</option>
-                        <option value="multi-mesh">Multi-Spoke Mesh</option>
-                        <option value="aero-disc">Turbofan Aero Disc</option>
-                        <option value="deep-dish">Deep Dish Alloy</option>
+                        <option value="5-spoke">5-Spoke</option>
+                        <option value="multi-mesh">Multi-Mesh</option>
+                        <option value="aero-disc">Aero Disc</option>
+                        <option value="deep-dish">Deep Dish</option>
                       </select>
                     </div>
                   </div>
@@ -849,36 +1105,42 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
                   <div className="space-y-2">
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className="text-[11px] font-tech uppercase text-slate-400 block mb-1">NOMOR BALAP</label>
+                        <label className="text-[11px] font-tech uppercase text-slate-400 flex items-center gap-1 mb-1">
+                          <Hash className="w-3.5 h-3.5 text-orange-400" /> No.
+                        </label>
                         <input
                           maxLength={2}
                           value={activeOwned.customization.racingNumber}
                           onChange={(e) =>
                             onUpdateCustomization(previewSpec.id, { racingNumber: e.target.value.toUpperCase() })
                           }
-                          className="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white font-display font-bold"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-display font-bold"
                         />
                       </div>
                       <div>
-                        <label className="text-[11px] font-tech uppercase text-slate-400 block mb-1">STIKER SPONSOR</label>
+                        <label className="text-[11px] font-tech uppercase text-slate-400 flex items-center gap-1 mb-1">
+                          <Tag className="w-3.5 h-3.5 text-cyan-400" /> Stiker
+                        </label>
                         <input
                           maxLength={14}
                           value={activeOwned.customization.sticker}
                           onChange={(e) =>
                             onUpdateCustomization(previewSpec.id, { sticker: e.target.value.toUpperCase() })
                           }
-                          className="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white font-tech font-bold"
+                          className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-tech font-bold"
                         />
                       </div>
                     </div>
                     <div>
-                      <label className="text-[11px] font-tech uppercase text-slate-400 block mb-1">WARNA VELG</label>
+                      <label className="text-[11px] font-tech uppercase text-slate-400 flex items-center gap-1 mb-1">
+                        <CircleDot className="w-3.5 h-3.5 text-slate-300" /> Warna Velg
+                      </label>
                       <div className="flex gap-1.5">
                         {['#cbd5e1', '#0f172a', '#f59e0b', '#e11d48', '#38bdf8', '#ffffff'].map((rc) => (
                           <button
                             key={rc}
                             onClick={() => onUpdateCustomization(previewSpec.id, { rimColor: rc })}
-                            className={`w-6 h-6 rounded border-2 ${
+                            className={`w-6 h-6 rounded-lg border-2 ${
                               activeOwned.customization.rimColor === rc ? 'border-orange-500' : 'border-slate-700'
                             }`}
                             style={{ backgroundColor: rc }}
@@ -887,13 +1149,15 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
                       </div>
                     </div>
                     <div>
-                      <label className="text-[11px] font-tech uppercase text-slate-400 block mb-1">EFEK LAMPU LED</label>
+                      <label className="text-[11px] font-tech uppercase text-slate-400 flex items-center gap-1 mb-1">
+                        <Lightbulb className="w-3.5 h-3.5 text-amber-300" /> LED
+                      </label>
                       <div className="flex gap-1.5">
                         {['#e0f2fe', '#fde047', '#38bdf8', '#f97316', '#c084fc'].map((hc) => (
                           <button
                             key={hc}
                             onClick={() => onUpdateCustomization(previewSpec.id, { headlightTint: hc })}
-                            className={`w-6 h-6 rounded border-2 ${
+                            className={`w-6 h-6 rounded-lg border-2 ${
                               activeOwned.customization.headlightTint === hc ? 'border-white' : 'border-slate-700'
                             }`}
                             style={{ backgroundColor: hc }}
@@ -913,21 +1177,27 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
               {/* Left: 20-Player Online Lobby + Weekly Events */}
               <div className="lg:col-span-6 space-y-4">
                 <div className="p-3.5 rounded-xl bg-slate-900/85 border border-slate-800">
-                  <div className="flex items-center justify-between mb-2">
-                    <div>
-                      <h3 className="font-display italic font-bold text-sm text-white">Lobby Multiplayer 20 Pemain</h3>
-                      <p className="text-xs text-slate-400">
-                        Clan Aktif: [{profile.clanTag}] · Server Arjawinangun – Jawa Barat
-                      </p>
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-2.5">
+                      <span className="p-2 rounded-xl bg-orange-500/15 border border-orange-500/40 text-orange-400">
+                        <Users className="w-4 h-4" />
+                      </span>
+                      <div>
+                        <h3 className="font-display italic font-bold text-sm text-white">Online 20P</h3>
+                        <div className="flex items-center gap-1.5 text-[11px] font-tech text-slate-400">
+                          <Shield className="w-3 h-3 text-cyan-400" />
+                          <span>[{profile.clanTag}]</span>
+                        </div>
+                      </div>
                     </div>
                     <button
                       onClick={() => setVoiceActive((v) => !v)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-tech font-semibold flex items-center gap-1.5 ${
+                      title="Voice Chat"
+                      className={`p-2 rounded-xl text-xs font-tech font-semibold flex items-center gap-1.5 ${
                         voiceActive ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300 border border-slate-700'
                       }`}
                     >
-                      {voiceActive ? <Mic className="w-3.5 h-3.5" /> : <MicOff className="w-3.5 h-3.5" />}
-                      <span>{voiceActive ? 'Voice Chat Aktif' : 'Voice Chat Off'}</span>
+                      {voiceActive ? <Mic className="w-4 h-4" /> : <MicOff className="w-4 h-4" />}
                     </button>
                   </div>
                   <button
@@ -939,24 +1209,33 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
                         laps: 3,
                       })
                     }
-                    className="w-full py-2.5 rounded-xl bg-orange-500 hover:bg-orange-400 text-slate-950 font-display italic font-extrabold text-xs"
+                    className="w-full py-2.5 rounded-xl bg-orange-500 hover:bg-orange-400 text-slate-950 font-display italic font-extrabold text-xs flex items-center justify-center gap-2"
                   >
-                    Masuk Room 20 Pemain Sekarang
+                    <Play className="w-4 h-4 fill-current" />
+                    <span>Masuk Room 20P</span>
                   </button>
                 </div>
 
                 <div>
-                  <h3 className="font-display italic font-bold text-sm text-white mb-2">Event Mingguan Musiman</h3>
+                  <h3 className="font-display italic font-bold text-sm text-white mb-2 flex items-center gap-1.5">
+                    <Calendar className="w-4 h-4 text-cyan-400" />
+                    <span>Mingguan</span>
+                  </h3>
                   <div className="space-y-2">
                     {WEEKLY_EVENTS.map((ev) => (
                       <div
                         key={ev.id}
-                        className="p-3 rounded bg-slate-900/80 border border-slate-800 flex items-center justify-between gap-3"
+                        className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 flex items-center justify-between gap-3"
                       >
-                        <div>
-                          <div className="font-display font-bold text-xs text-white">{ev.title}</div>
-                          <div className="text-[11px] font-tech text-amber-400">
-                            Hadiah: {ev.prizePool} · {ev.participants.toLocaleString('id-ID')} Pembalap
+                        <div className="min-w-0">
+                          <div className="font-display font-bold text-xs text-white truncate">{ev.title}</div>
+                          <div className="flex items-center gap-3 text-[11px] font-tech text-amber-400 mt-0.5 tabular-nums">
+                            <span className="flex items-center gap-1">
+                              <Coins className="w-3 h-3" /> {ev.prizePool}
+                            </span>
+                            <span className="flex items-center gap-1 text-slate-400">
+                              <Users className="w-3 h-3" /> {ev.participants.toLocaleString('id-ID')}
+                            </span>
                           </div>
                         </div>
                         <button
@@ -970,9 +1249,10 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
                               gridSize: ev.mode === 'Time Trial' ? 1 : 20,
                             })
                           }
-                          className="px-3 py-1.5 rounded bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-display font-bold text-xs"
+                          className="p-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950"
+                          title="Ikut Event"
                         >
-                          IKUT
+                          <Play className="w-4 h-4 fill-current" />
                         </button>
                       </div>
                     ))}
@@ -982,13 +1262,18 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
 
               {/* Right: Battle Pass + Global Leaderboard & Clans */}
               <div className="lg:col-span-6 space-y-4">
-                <div className="p-3.5 rounded bg-slate-900/85 border border-slate-800">
-                  <div className="flex items-center justify-between mb-2">
+                <div className="p-3.5 rounded-xl bg-slate-900/85 border border-slate-800">
+                  <div className="flex items-center justify-between mb-2.5">
                     <h3 className="font-display font-bold text-sm text-white flex items-center gap-2">
                       <Trophy className="w-4 h-4 text-amber-400" />
-                      <span>BATTLE PASS MUSIMAN (XP: {profile.battlePassXp})</span>
+                      <span>Battle Pass</span>
+                      <span className="text-[11px] font-tech text-cyan-300 tabular-nums">
+                        {profile.battlePassXp} XP
+                      </span>
                     </h3>
-                    <span className="text-[11px] font-tech text-emerald-400">Non-Pay-to-Win · 100% Skill</span>
+                    <span className="text-[11px] font-tech text-emerald-400 flex items-center gap-1">
+                      <ShieldCheck className="w-3.5 h-3.5" /> Skill
+                    </span>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                     {BATTLE_PASS_REWARDS.map((bp) => {
@@ -997,7 +1282,7 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
                       return (
                         <div
                           key={bp.level}
-                          className={`p-2 rounded border text-xs ${
+                          className={`p-2 rounded-xl border text-xs ${
                             claimed
                               ? 'bg-emerald-950/30 border-emerald-700/60'
                               : unlocked
@@ -1005,17 +1290,23 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
                                 : 'bg-slate-950/70 border-slate-800 opacity-65'
                           }`}
                         >
-                          <div className="font-tech font-bold text-orange-400">Tier {bp.level}</div>
+                          <div className="font-tech font-bold text-orange-400">T{bp.level}</div>
                           <div className="font-display font-bold text-[11px] text-white truncate">{bp.title}</div>
-                          <div className="text-[11px] text-amber-300 tabular-nums">
-                            +{bp.rewardCredits.toLocaleString('id-ID')} CR
+                          <div className="text-[11px] text-amber-300 tabular-nums flex items-center gap-1 mt-0.5">
+                            <Coins className="w-3 h-3" />+{bp.rewardCredits.toLocaleString('id-ID')}
                           </div>
                           <button
                             disabled={!unlocked || claimed}
                             onClick={() => onClaimBattlePass(bp.level)}
-                            className="mt-1.5 w-full py-1 rounded text-[10px] font-bold bg-slate-800 hover:bg-amber-400 hover:text-slate-950 disabled:opacity-50 text-white"
+                            className="mt-1.5 w-full py-1 rounded-lg text-[10px] font-bold bg-slate-800 hover:bg-amber-400 hover:text-slate-950 disabled:opacity-50 text-white flex items-center justify-center gap-1"
                           >
-                            {claimed ? 'DIKLAIM' : unlocked ? 'KLAIM' : `${bp.xpRequired} XP`}
+                            {claimed ? (
+                              <Check className="w-3.5 h-3.5 text-emerald-400" />
+                            ) : unlocked ? (
+                              <Gift className="w-3.5 h-3.5 text-amber-400" />
+                            ) : (
+                              <span>{bp.xpRequired} XP</span>
+                            )}
                           </button>
                         </div>
                       );
@@ -1024,8 +1315,11 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="p-3 rounded bg-slate-900/80 border border-slate-800">
-                    <div className="text-xs font-display italic font-bold text-white mb-2">Global Leaderboard</div>
+                  <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
+                    <div className="text-xs font-display italic font-bold text-white mb-2 flex items-center gap-1.5">
+                      <Globe className="w-3.5 h-3.5 text-cyan-400" />
+                      <span>Global</span>
+                    </div>
                     <div className="space-y-1.5">
                       {GLOBAL_LEADERBOARD.map((g) => (
                         <div key={g.rank} className="flex justify-between text-[11px] font-tech text-slate-300">
@@ -1038,7 +1332,10 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
                     </div>
                   </div>
                   <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
-                    <div className="text-xs font-display italic font-bold text-white mb-2">Klasemen Clan Tim</div>
+                    <div className="text-xs font-display italic font-bold text-white mb-2 flex items-center gap-1.5">
+                      <Shield className="w-3.5 h-3.5 text-amber-400" />
+                      <span>Clan</span>
+                    </div>
                     <div className="space-y-1.5">
                       {CLAN_STANDINGS.map((c) => (
                         <div key={c.tag} className="flex justify-between text-[11px] font-tech text-slate-300">

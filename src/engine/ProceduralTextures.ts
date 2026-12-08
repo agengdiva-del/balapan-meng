@@ -216,71 +216,153 @@ export function createMP4XWheelSidewallTexture(
   const cy = 256;
 
   // Rubber tire base
-  ctx.fillStyle = '#121418';
+  ctx.fillStyle = '#101216';
   ctx.fillRect(0, 0, size, size);
 
-  // Subtle tire sidewall rib
-  ctx.strokeStyle = '#1e222b';
+  // Subtle tire shoulder tread & rib
+  ctx.strokeStyle = '#1b1f27';
   ctx.lineWidth = 10;
   ctx.beginPath();
-  ctx.arc(cx, cy, 232, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 234, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Yellow P-ZERO style sidewall arcs (top & bottom)
+  // Signature yellow endurance tire lettering & rim-edge arc (matching reference GT3 car)
   ctx.strokeStyle = '#facc15';
-  ctx.lineWidth = 8;
+  ctx.lineWidth = 10;
   ctx.beginPath();
-  ctx.arc(cx, cy, 206, -0.78, 0.78);
+  ctx.arc(cx, cy, 208, -0.82, 0.82);
   ctx.stroke();
   ctx.beginPath();
-  ctx.arc(cx, cy, 206, Math.PI - 0.78, Math.PI + 0.78);
+  ctx.arc(cx, cy, 208, Math.PI - 0.82, Math.PI + 0.82);
   ctx.stroke();
 
-  // Yellow tire branding text along sidewall
   ctx.save();
-  ctx.fillStyle = '#facc15';
-  ctx.font = 'italic 800 26px "Exo 2", sans-serif';
+  ctx.fillStyle = '#fde047';
+  ctx.font = 'italic 800 24px "Exo 2", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('P ZERO', cx, cy - 208);
-  ctx.fillText('ARJ PRO', cx, cy + 208);
+  ctx.fillText('DUNLOP', cx, cy - 208);
+  ctx.fillText('GT3 PRO', cx, cy + 208);
   ctx.restore();
 
-  // Thin electric-cyan rim pinstripe (iconic MP4-X detail)
-  ctx.strokeStyle = '#38bdf8';
-  ctx.lineWidth = 6;
+  // Inner metallic rim lip
+  ctx.strokeStyle = useAeroDisc ? '#38bdf8' : '#475569';
+  ctx.lineWidth = 5;
   ctx.beginPath();
   ctx.arc(cx, cy, 174, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Inner aero disc or rim face
-  ctx.fillStyle = useAeroDisc ? '#0b0e14' : rimColor;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 166, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Sculpted carbon aero cover vent cutouts
-  ctx.fillStyle = '#181e29';
-  for (let i = 0; i < 5; i++) {
-    const ang = (i / 5) * Math.PI * 2;
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(ang);
+  if (useAeroDisc) {
+    ctx.fillStyle = '#0b0e14';
     ctx.beginPath();
-    ctx.roundRect(48, -14, 92, 28, 12);
+    ctx.arc(cx, cy, 168, 0, Math.PI * 2);
     ctx.fill();
-    ctx.restore();
+
+    ctx.fillStyle = '#181e29';
+    for (let i = 0; i < 5; i++) {
+      const ang = (i / 5) * Math.PI * 2;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(ang);
+      ctx.beginPath();
+      ctx.roundRect(48, -14, 92, 28, 12);
+      ctx.fill();
+      ctx.restore();
+    }
+  } else {
+    // Dark recessed brake rotor cavity behind open GT3 twin-spokes
+    ctx.fillStyle = '#1e2430';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 168, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Outer barrel
+    ctx.strokeStyle = rimColor === '#0f172a' ? '#111827' : rimColor;
+    ctx.lineWidth = 18;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 160, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 5 Twin Y-Spoke Motorsport Wheel Geometry
+    ctx.strokeStyle = rimColor === '#0f172a' ? '#151b26' : rimColor;
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 14;
+    for (let i = 0; i < 5; i++) {
+      const baseAng = (i / 5) * Math.PI * 2;
+      for (const offset of [-0.14, 0.14]) {
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(baseAng) * 34, cy + Math.sin(baseAng) * 34);
+        ctx.lineTo(cx + Math.cos(baseAng + offset) * 158, cy + Math.sin(baseAng + offset) * 158);
+        ctx.stroke();
+      }
+    }
   }
 
-  // Center lock hub nut
-  ctx.fillStyle = '#e2e8f0';
+  // Center-lock motorsport hub & metallic lugs
+  ctx.fillStyle = '#cbd5e1';
   ctx.beginPath();
-  ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 26, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#e11d48';
+  ctx.fillStyle = '#1d4ed8';
   ctx.beginPath();
-  ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 14, 0, Math.PI * 2);
   ctx.fill();
+
+  return configureColorTexture(new THREE.CanvasTexture(canvas), maxAnisotropy);
+}
+
+export function createKidneyGrilleTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#07090d';
+  ctx.fillRect(0, 0, 256, 128);
+
+  // Subtle honeycomb backing
+  ctx.strokeStyle = '#181e29';
+  ctx.lineWidth = 2;
+  for (let y = 0; y < 128; y += 12) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(256, y);
+    ctx.stroke();
+  }
+
+  // Vertical double-slat GT3 kidney ribs
+  ctx.fillStyle = '#1e293b';
+  for (let x = 16; x < 248; x += 26) {
+    ctx.fillRect(x, 6, 7, 116);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(x + 2, 6, 2, 116);
+    ctx.fillStyle = '#1e293b';
+  }
+
+  // Outer silver/chrome trim frame
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(4, 4, 248, 120);
+
+  return configureColorTexture(new THREE.CanvasTexture(canvas), maxAnisotropy);
+}
+
+export function createWindshieldBannerTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#090d16';
+  ctx.fillRect(0, 0, 512, 128);
+  ctx.fillStyle = '#1d4ed8';
+  ctx.fillRect(0, 108, 512, 12);
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'italic 900 44px "Exo 2", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('ARJAWINANGUN GT3', 256, 56);
 
   return configureColorTexture(new THREE.CanvasTexture(canvas), maxAnisotropy);
 }
@@ -416,7 +498,34 @@ export function createCarLiveryTexture(
     ctx.fillRect(fx, fy, 2, 2);
   }
 
-  if (livery === 'mp4x-concept') {
+  if (livery === 'gt3-motorsport') {
+    // BMW M6 GT3 inspired royal-blue base with diagonal white/light-blue racing bands & sponsor plaques
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.moveTo(0, 120);
+    ctx.lineTo(512, 20);
+    ctx.lineTo(512, 115);
+    ctx.lineTo(0, 215);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = secondary;
+    ctx.fillRect(218, 0, 26, 512);
+    ctx.fillRect(268, 0, 26, 512);
+
+    // Subtle M-motorsport crimson accent pinstripe
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(246, 0, 10, 512);
+
+    // Lower yellow endurance sponsor accent bar (Dunlop style)
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(24, 428, 130, 28);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'italic 800 18px "Exo 2", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('DUNLOP', 89, 442);
+  } else if (livery === 'mp4x-concept') {
     // Sleek crimson-red aerodynamic nose & spine pinstripes + crisp white sponsor decals
     ctx.fillStyle = secondary;
     ctx.fillRect(236, 0, 40, 512);

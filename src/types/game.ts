@@ -54,6 +54,7 @@ export type UpgradeKey =
 export type UpgradeLevels = Record<UpgradeKey, number>; // 0..5
 
 export type LiveryPattern =
+  | 'gt3-motorsport'
   | 'mp4x-concept'
   | 'solid'
   | 'racing-stripes'

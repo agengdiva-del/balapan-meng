@@ -304,17 +304,17 @@ export function createDefaultUpgrades(): UpgradeLevels {
 export function createDefaultCustomization(spec: VehicleSpec): VehicleCustomization {
   const isDefaultHero = spec.id === 'sports-car-2' || spec.id === 'city-car-2';
   return {
-    bodyColor: isDefaultHero ? '#0c0f14' : spec.defaultColor,
-    secondaryColor: isDefaultHero ? '#e11d48' : spec.accentColor,
+    bodyColor: isDefaultHero ? '#1d4ed8' : spec.defaultColor,
+    secondaryColor: isDefaultHero ? '#f8fafc' : spec.accentColor,
     rimColor: '#0f172a',
-    headlightTint: '#e0f2fe',
-    livery: 'mp4x-concept',
-    rimStyle: 'aero-disc',
-    bodyKit: 'endurance-carbon',
-    sticker: 'MP4-X',
+    headlightTint: '#fde047',
+    livery: 'gt3-motorsport',
+    rimStyle: '5-spoke',
+    bodyKit: 'widebody-gt',
+    sticker: 'ARJ PRO',
     racingNumber: '07',
-    metallic: 0.9,
-    roughness: 0.14,
+    metallic: 0.78,
+    roughness: 0.16,
   };
 }
 

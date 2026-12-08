@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Gift, X } from 'lucide-react';
+import { Check, Coins, Flame, Gift, X } from 'lucide-react';
 import { PaddockModal, PaddockTab } from './components/PaddockModal';
 import { RaceHUD } from './components/RaceHUD';
 import { TitleScreen } from './components/TitleScreen';
@@ -65,6 +65,12 @@ function loadProfile(): PlayerProfile {
     if (!raw) return createInitialProfile();
     const parsed = JSON.parse(raw) as PlayerProfile;
     if (!parsed.ownedVehicles || !parsed.activeVehicleId) return createInitialProfile();
+    for (const id of Object.keys(parsed.ownedVehicles)) {
+      const ov = parsed.ownedVehicles[id];
+      if (ov?.customization?.livery === 'mp4x-concept' && ov.customization.sticker === 'MP4-X') {
+        ov.customization = createOwnedVehicleState(id).customization;
+      }
+    }
     return parsed;
   } catch {
     return createInitialProfile();
@@ -483,18 +489,19 @@ export default function App() {
       {/* Daily Login Reward Modal */}
       {showDailyModal && (
         <div className="fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50">
-          <div className="w-full max-w-xl bg-[#0b101b] border border-amber-500/60 rounded-lg p-6 shadow-2xl">
+          <div className="w-full max-w-xl bg-[#0b101b] border border-amber-500/60 rounded-2xl p-6 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2.5">
                 <Gift className="w-6 h-6 text-amber-400" />
-                <div>
-                  <h2 className="font-display font-black text-xl text-white">HADIAH LOGIN HARIAN</h2>
-                  <p className="text-xs text-slate-400">Streak Aktif: {profile.dailyStreak} Hari</p>
-                </div>
+                <h2 className="font-display italic font-black text-xl text-white">Harian</h2>
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/40 text-xs font-tech font-bold text-amber-300 tabular-nums">
+                  <Flame className="w-3.5 h-3.5 text-orange-400" />
+                  {profile.dailyStreak}
+                </span>
               </div>
               <button
                 onClick={() => setShowDailyModal(false)}
-                className="p-1.5 rounded bg-slate-800 text-slate-300 hover:text-white"
+                className="p-1.5 rounded-xl bg-slate-800 text-slate-300 hover:text-white"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -507,7 +514,7 @@ export default function App() {
                 return (
                   <div
                     key={d.day}
-                    className={`p-3 rounded border text-center ${
+                    className={`p-3 rounded-xl border text-center ${
                       isToday && canClaimDaily
                         ? 'bg-amber-500/20 border-amber-400'
                         : claimedDay
@@ -515,9 +522,13 @@ export default function App() {
                           : 'bg-slate-900/80 border-slate-800'
                     }`}
                   >
-                    <div className="text-[11px] font-tech font-bold text-orange-400">{d.label}</div>
-                    <div className="font-display font-bold text-sm text-amber-300 mt-1 tabular-nums">
-                      +{d.credits.toLocaleString('id-ID')} CR
+                    <div className="text-[11px] font-tech font-bold text-orange-400 flex items-center justify-center gap-1">
+                      {claimedDay && <Check className="w-3 h-3 text-emerald-400" />}
+                      <span>H{d.day}</span>
+                    </div>
+                    <div className="font-display italic font-bold text-sm text-amber-300 mt-1 tabular-nums flex items-center justify-center gap-1">
+                      <Coins className="w-3.5 h-3.5" />
+                      <span>+{d.credits.toLocaleString('id-ID')}</span>
                     </div>
                     <div className="text-[10px] font-tech text-slate-400">+{d.xp} XP</div>
                   </div>
@@ -528,9 +539,10 @@ export default function App() {
             <button
               disabled={!canClaimDaily}
               onClick={handleClaimDaily}
-              className="w-full py-3 rounded bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-display font-extrabold tracking-wider"
+              className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-display italic font-extrabold flex items-center justify-center gap-2"
             >
-              {canClaimDaily ? 'KLAIM HADIAH HARI INI' : 'SUDAH DIKLAIM HARI INI — KEMBALI BESOK'}
+              {canClaimDaily ? <Gift className="w-4 h-4" /> : <Check className="w-4 h-4" />}
+              <span>{canClaimDaily ? 'Klaim' : 'Selesai'}</span>
             </button>
           </div>
         </div>

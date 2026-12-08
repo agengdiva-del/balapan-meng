@@ -1,14 +1,24 @@
 import React, { useState } from 'react';
 import {
-  Flag,
+  CircleDot,
+  CloudFog,
+  CloudLightning,
+  CloudRain,
+  Coins,
   Flame,
+  Gamepad2,
   Pause,
   Play,
   RotateCcw,
+  ShieldAlert,
+  Sparkles,
+  Sun,
+  Timer,
   Trophy,
   Video,
   Volume2,
   VolumeX,
+  Warehouse,
   Wrench,
 } from 'lucide-react';
 import { InputState } from '../engine/RaceEngine';
@@ -173,8 +183,9 @@ export const RaceHUD: React.FC<RaceHUDProps> = ({
           )}
 
           {t?.pitRequested && (
-            <span className="px-3 py-1 rounded-xl bg-amber-500 text-slate-950 text-xs font-tech font-bold shadow-lg">
-              Pit Stop Diminta · Jalur Kanan Start
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-500 text-slate-950 text-xs font-tech font-bold shadow-lg">
+              <Wrench className="w-3.5 h-3.5" />
+              <span>PIT</span>
             </span>
           )}
         </div>
@@ -283,9 +294,13 @@ export const RaceHUD: React.FC<RaceHUDProps> = ({
               <button
                 onClick={() => setShowTouchSteering((s) => !s)}
                 title="Tombol Kemudi Sentuh"
-                className="px-2 py-1 rounded-lg bg-[#080c14]/60 border border-white/15 text-[10px] font-tech font-semibold text-slate-200 hover:border-amber-400"
+                className={`p-1.5 rounded-lg border transition-colors ${
+                  showTouchSteering
+                    ? 'bg-amber-400 text-slate-950 border-amber-300'
+                    : 'bg-[#080c14]/60 border-white/15 text-slate-200 hover:border-amber-400'
+                }`}
               >
-                {showTouchSteering ? 'Touch' : 'Keys'}
+                <Gamepad2 className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
@@ -295,25 +310,23 @@ export const RaceHUD: React.FC<RaceHUDProps> = ({
       {/* CENTER ALERTS: Countdown / Wrong Way / Pit Service */}
       <div className="flex flex-col items-center justify-center gap-2">
         {t && t.countdown > 0 && (
-          <div className="px-9 py-4 rounded-2xl bg-[#080c14]/85 border-2 border-amber-400 text-center shadow-2xl">
-            <div className="text-xs font-tech text-slate-300">Persiapan Start</div>
+          <div className="px-8 py-4 rounded-2xl bg-[#080c14]/85 border-2 border-amber-400 text-center shadow-2xl">
             <div className="font-display italic font-black text-5xl text-amber-400 tabular-nums">
               {Math.ceil(t.countdown)}
             </div>
           </div>
         )}
         {t?.wrongWay && (
-          <div className="px-6 py-2.5 rounded-xl bg-rose-600/95 border border-rose-300 font-display italic font-bold text-lg text-white shadow-xl">
-            Arah Salah — Putar Balik
+          <div className="px-5 py-2.5 rounded-xl bg-rose-600/95 border border-rose-300 font-display italic font-bold text-lg text-white shadow-xl flex items-center gap-2">
+            <RotateCcw className="w-5 h-5" />
+            <span>Putar Balik</span>
           </div>
         )}
         {t?.inPitLane && (
-          <div className="px-6 py-3 rounded-xl bg-[#080c14]/90 border border-amber-400 text-center shadow-xl">
-            <div className="font-display italic font-bold text-base text-amber-400">
-              Pit Stop Aktif — Ganti Ban & Perbaikan
-            </div>
-            <div className="text-sm font-tech text-slate-200 tabular-nums">
-              Selesai dalam {t.pitTimer.toFixed(1)} detik
+          <div className="px-6 py-3 rounded-xl bg-[#080c14]/90 border border-amber-400 text-center shadow-xl flex items-center gap-3">
+            <Wrench className="w-5 h-5 text-amber-400" />
+            <div className="text-base font-display italic font-bold text-amber-400 tabular-nums">
+              PIT · {t.pitTimer.toFixed(1)}s
             </div>
           </div>
         )}
@@ -393,11 +406,27 @@ export const RaceHUD: React.FC<RaceHUDProps> = ({
             </div>
           )}
           <span className="h-3.5 w-px bg-white/20" />
-          <span>Ban <strong className="text-amber-300">{t?.tireWear ?? 100}%</strong></span>
+          <span className="inline-flex items-center gap-1" title="Kondisi Ban">
+            <CircleDot className="w-3.5 h-3.5 text-amber-300" />
+            <strong className="text-amber-300">{t?.tireWear ?? 100}%</strong>
+          </span>
           <span className="h-3.5 w-px bg-white/20" />
-          <span>Rusak <strong className="text-rose-400">{t?.damage ?? 0}%</strong></span>
+          <span className="inline-flex items-center gap-1" title="Kerusakan">
+            <ShieldAlert className="w-3.5 h-3.5 text-rose-400" />
+            <strong className="text-rose-400">{t?.damage ?? 0}%</strong>
+          </span>
           <span className="h-3.5 w-px bg-white/20" />
-          <span>{t?.weatherLabel ?? 'Cerah'}</span>
+          <span title={t?.weatherLabel ?? 'Cerah'}>
+            {t?.weatherLabel === 'Hujan' ? (
+              <CloudRain className="w-4 h-4 text-sky-300" />
+            ) : t?.weatherLabel === 'Badai Petir' ? (
+              <CloudLightning className="w-4 h-4 text-amber-300" />
+            ) : t?.weatherLabel === 'Berkabut' ? (
+              <CloudFog className="w-4 h-4 text-slate-300" />
+            ) : (
+              <Sun className="w-4 h-4 text-amber-300" />
+            )}
+          </span>
         </div>
 
         {/* Bottom-Right: Cyan Nitro Orb + Gas Pedal */}
@@ -431,30 +460,32 @@ export const RaceHUD: React.FC<RaceHUDProps> = ({
       {/* Pause Modal */}
       {paused && !result && (
         <div className="fixed inset-0 pointer-events-auto bg-black/75 flex items-center justify-center p-4 z-40">
-          <div className="w-full max-w-md bg-[#0b101b] border border-slate-700 rounded-2xl p-6 shadow-2xl">
-            <h2 className="font-display italic font-black text-2xl text-white mb-1">Balapan Dijeda</h2>
-            <p className="text-sm text-slate-400 mb-6">Atur kamera, pit stop, atau lanjutkan balapan Anda.</p>
+          <div className="w-full max-w-sm bg-[#0b101b] border border-slate-700 rounded-2xl p-6 shadow-2xl">
+            <div className="flex items-center justify-center gap-2 mb-5">
+              <Pause className="w-6 h-6 text-amber-400 fill-current" />
+              <h2 className="font-display italic font-black text-2xl text-white">Jeda</h2>
+            </div>
             <div className="flex flex-col gap-3">
               <button
                 onClick={onTogglePause}
                 className="w-full py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-display italic font-bold flex items-center justify-center gap-2"
               >
                 <Play className="w-4 h-4 fill-current" />
-                Lanjutkan Balapan
+                <span>Lanjut</span>
               </button>
               <button
                 onClick={onRestartRace}
                 className="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-600 font-display font-semibold flex items-center justify-center gap-2"
               >
                 <RotateCcw className="w-4 h-4" />
-                Ulangi Balapan
+                <span>Ulangi</span>
               </button>
               <button
                 onClick={onExitToPaddock}
                 className="w-full py-3 rounded-xl bg-slate-900 hover:bg-rose-950/60 text-rose-300 border border-rose-800/70 font-display font-semibold flex items-center justify-center gap-2"
               >
-                <Flag className="w-4 h-4" />
-                Keluar ke Paddock
+                <Warehouse className="w-4 h-4" />
+                <span>Garasi</span>
               </button>
             </div>
           </div>
@@ -464,74 +495,68 @@ export const RaceHUD: React.FC<RaceHUDProps> = ({
       {/* Race Results Modal */}
       {result && (
         <div className="fixed inset-0 pointer-events-auto bg-black/80 flex items-center justify-center p-4 z-50">
-          <div className="w-full max-w-lg bg-[#0b101b] border border-amber-400/70 rounded-2xl p-6 shadow-2xl">
-            <div className="flex items-center gap-3 mb-4">
+          <div className="w-full max-w-md bg-[#0b101b] border border-amber-400/70 rounded-2xl p-6 shadow-2xl">
+            <div className="flex items-center gap-3 mb-5">
               <div className="p-3 rounded-xl bg-amber-400/20 border border-amber-400 text-amber-400">
                 <Trophy className="w-7 h-7" />
               </div>
               <div>
                 <div className="text-xs font-tech text-amber-400">
-                  {result.mode} · {result.trackName}
+                  {result.trackName}
                 </div>
                 <h2 className="font-display italic font-black text-3xl text-white">
-                  Finis Posisi #{result.position}{' '}
+                  P{result.position}{' '}
                   <span className="text-base font-normal text-slate-400">/ {result.totalCars}</span>
                 </h2>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 mb-5">
+            <div className="grid grid-cols-2 gap-3 mb-4">
               <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
-                <div className="text-xs font-tech text-slate-400">Total Waktu</div>
+                <div className="flex items-center gap-1.5 text-xs font-tech text-slate-400 mb-0.5">
+                  <Timer className="w-3.5 h-3.5 text-slate-300" />
+                  <span>Total</span>
+                </div>
                 <div className="font-display italic font-bold text-lg text-white tabular-nums">
                   {formatTime(result.totalTime)}
                 </div>
               </div>
               <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
-                <div className="text-xs font-tech text-slate-400">Lap Terbaik</div>
+                <div className="flex items-center gap-1.5 text-xs font-tech text-slate-400 mb-0.5">
+                  <Timer className="w-3.5 h-3.5 text-cyan-300" />
+                  <span>Best</span>
+                </div>
                 <div className="font-display italic font-bold text-lg text-cyan-300 tabular-nums">
                   {formatTime(result.bestLapTime)}
                 </div>
               </div>
             </div>
 
-            <div className="space-y-2 p-4 rounded-xl bg-slate-900/90 border border-slate-800 mb-6 text-sm font-tech">
-              <div className="flex justify-between text-slate-300">
-                <span>Hadiah Balapan</span>
-                <span className="font-bold text-amber-400 tabular-nums">
-                  +{result.creditsEarned.toLocaleString('id-ID')} CR
-                </span>
+            <div className="grid grid-cols-2 gap-3 p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 mb-5">
+              <div className="flex items-center gap-2 font-display italic font-bold text-amber-400 tabular-nums">
+                <Coins className="w-5 h-5" />
+                <span>+{(result.creditsEarned + result.cleanRaceBonus + result.sponsorBonus).toLocaleString('id-ID')}</span>
               </div>
-              <div className="flex justify-between text-slate-300">
-                <span>Bonus Berkendara Bersih</span>
-                <span className="font-bold text-emerald-400 tabular-nums">
-                  +{result.cleanRaceBonus.toLocaleString('id-ID')} CR
-                </span>
-              </div>
-              <div className="flex justify-between text-slate-300">
-                <span>Bonus Sponsor</span>
-                <span className="font-bold text-cyan-400 tabular-nums">
-                  +{result.sponsorBonus.toLocaleString('id-ID')} CR
-                </span>
-              </div>
-              <div className="pt-2 border-t border-slate-800 flex justify-between text-white font-bold text-base">
-                <span>Total XP Didapat</span>
-                <span className="text-amber-400 tabular-nums">+{result.xpEarned} XP</span>
+              <div className="flex items-center justify-end gap-1.5 font-display italic font-bold text-cyan-300 tabular-nums">
+                <Sparkles className="w-4 h-4" />
+                <span>+{result.xpEarned} XP</span>
               </div>
             </div>
 
             <div className="flex gap-3">
               <button
                 onClick={onRestartRace}
-                className="flex-1 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-600 font-display font-bold"
+                className="flex-1 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-600 font-display font-bold flex items-center justify-center gap-2"
               >
-                Balap Lagi
+                <RotateCcw className="w-4 h-4" />
+                <span>Ulangi</span>
               </button>
               <button
                 onClick={onExitToPaddock}
-                className="flex-1 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-display italic font-extrabold"
+                className="flex-1 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-display italic font-extrabold flex items-center justify-center gap-2"
               >
-                Kembali ke Paddock
+                <Warehouse className="w-4 h-4" />
+                <span>Garasi</span>
               </button>
             </div>
           </div>
