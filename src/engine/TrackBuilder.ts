@@ -7,6 +7,7 @@ import {
   createGantryBannerTexture,
   createStartGridTexture,
 } from './ProceduralTextures';
+import { addArjawinangunLandmarks } from './ArjawinangunLandmarks';
 
 export interface TrackSample {
   u: number;
@@ -45,7 +46,7 @@ export function build3DTrack(
   const curve = new THREE.CatmullRomCurve3(vecPoints, true, 'catmullrom', 0.5);
   const totalLength = curve.getLength();
 
-  const SEGMENTS = 480;
+  const SEGMENTS = 840;
   const roadWidth = track.roadWidth;
   const halfW = roadWidth * 0.5;
 
@@ -87,6 +88,8 @@ export function build3DTrack(
 
   const leftWallPos: number[] = [];
   const rightWallPos: number[] = [];
+  const leftSkirtPos: number[] = [];
+  const rightSkirtPos: number[] = [];
   const wallIndices: number[] = [];
 
   for (let i = 0; i <= SEGMENTS; i++) {
@@ -114,7 +117,7 @@ export function build3DTrack(
     rightCurbPos.push(rx, yRoad + 0.02, rz, rcx1, yRoad + 0.05, rcz1);
     curbUvs.push(0, vCoord, 1, vCoord);
 
-    // Guardrail barriers (outer shoulder +3.0m)
+    // Guardrail barriers (outer shoulder +3.0m) & solid embankment skirt beneath hills
     const wallOff = halfW + 3.0;
     const lwx = s.point.x - s.right.x * wallOff;
     const lwz = s.point.z - s.right.z * wallOff;
@@ -122,6 +125,14 @@ export function build3DTrack(
     const rwz = s.point.z + s.right.z * wallOff;
     leftWallPos.push(lwx, yRoad - 0.2, lwz, lwx, yRoad + 1.05, lwz);
     rightWallPos.push(rwx, yRoad - 0.2, rwz, rwx, yRoad + 1.05, rwz);
+
+    const skirtOff = halfW + 1.4;
+    const lsx = s.point.x - s.right.x * skirtOff;
+    const lsz = s.point.z - s.right.z * skirtOff;
+    const rsx = s.point.x + s.right.x * skirtOff;
+    const rsz = s.point.z + s.right.z * skirtOff;
+    leftSkirtPos.push(lsx, -1.5, lsz, lsx, yRoad + 0.02, lsz);
+    rightSkirtPos.push(rsx, yRoad + 0.02, rsz, rsx, -1.5, rsz);
 
     if (i < SEGMENTS) {
       const a = i * 2;
@@ -150,9 +161,9 @@ export function build3DTrack(
     roughnessMap: asphaltTex.roughnessMap,
     bumpMap: asphaltTex.bumpMap,
     bumpScale: 0.032,
-    roughness: isWet ? 0.22 : 0.84,
-    metalness: 0.1,
-    envMapIntensity: isWet ? 1.95 : 0.72,
+    roughness: isWet ? 0.28 : 0.86,
+    metalness: 0.08,
+    envMapIntensity: isWet ? 1.05 : 0.48,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
@@ -193,6 +204,24 @@ export function build3DTrack(
     wMesh.receiveShadow = true;
     group.add(wMesh);
     disposables.push(wGeo);
+  }
+
+  const embankmentMat = new THREE.MeshStandardMaterial({
+    color: track.environment === 'desert' ? 0x7c3f23 : track.environment === 'mountain' ? 0x2f3b33 : 0x333c48,
+    roughness: 0.9,
+    metalness: 0.08,
+    side: THREE.DoubleSide,
+  });
+  disposables.push(embankmentMat);
+  for (const sPos of [leftSkirtPos, rightSkirtPos]) {
+    const sGeo = new THREE.BufferGeometry();
+    sGeo.setAttribute('position', new THREE.Float32BufferAttribute(sPos, 3));
+    sGeo.setIndex(wallIndices);
+    sGeo.computeVertexNormals();
+    const sMesh = new THREE.Mesh(sGeo, embankmentMat);
+    sMesh.receiveShadow = true;
+    group.add(sMesh);
+    disposables.push(sGeo);
   }
 
   // 2. Start/Finish Line & Pit Lane Apron + Overhead Gantry
@@ -301,22 +330,43 @@ export function build3DTrack(
     disposables.push(seaGeo, seaMat);
   }
 
-  // 4. Instanced Trackside Scenery (Biophilic Eco-Towers, Sky-Bridges, Trees, Streetlamps)
+  // 4. Authentic Arjawinangun Landmarks + Trackside Scenery
   const isNightEnv = track.environment === 'city-night' || track.environment === 'highway-night';
+  const placedLandmarks = addArjawinangunLandmarks(
+    group,
+    samples,
+    roadWidth,
+    isNightEnv,
+    maxAnisotropy,
+    disposables,
+  );
+  const nearLandmark = (x: number, z: number, radius: number) => {
+    const rSq = radius * radius;
+    for (const lm of placedLandmarks) {
+      const dx = x - lm.x;
+      const dz = z - lm.z;
+      if (dx * dx + dz * dz < rSq) return true;
+    }
+    return false;
+  };
+
   if (isNightEnv || track.environment === 'circuit' || track.environment === 'coast') {
     const towerPlacements: EcoTowerPlacement[] = [];
-    const towerStep = isNightEnv ? 7 : 12;
+    const towerStep = isNightEnv ? 12 : 20;
     const towerCount = Math.floor(SEGMENTS / towerStep);
     for (let i = 0; i < towerCount; i++) {
       const s = samples[(i * towerStep) % SEGMENTS];
       const side = i % 2 === 0 ? 1 : -1;
-      const offset = (isNightEnv ? halfW + 22 : halfW + 28) + (i % 4) * 16;
+      const offset = (isNightEnv ? halfW + 24 : halfW + 30) + (i % 4) * 16;
+      const tx = s.point.x + s.right.x * side * offset;
+      const tz = s.point.z + s.right.z * side * offset;
+      if (nearLandmark(tx, tz, 42)) continue;
       const h = (isNightEnv ? 36 : 32) + ((i * 29) % 58);
       const w = 13 + ((i * 11) % 10);
       towerPlacements.push({
-        x: s.point.x + s.right.x * side * offset,
+        x: tx,
         y: s.point.y - 1.5,
-        z: s.point.z + s.right.z * side * offset,
+        z: tz,
         h,
         w,
         rot: Math.atan2(s.tangent.x, s.tangent.z) + (i % 3) * 0.65,
@@ -337,7 +387,7 @@ export function build3DTrack(
     const poles = new THREE.InstancedMesh(poleGeo, poleMat, lampCount);
     const lamps = new THREE.InstancedMesh(lampGeo, lampMat, lampCount);
     for (let i = 0; i < lampCount; i++) {
-      const s = samples[(i * 6) % SEGMENTS];
+      const s = samples[(i * 10) % SEGMENTS];
       const side = i % 2 === 0 ? 1 : -1;
       const px = s.point.x + s.right.x * side * (halfW + 3.6);
       const pz = s.point.z + s.right.z * side * (halfW + 3.6);
@@ -364,11 +414,13 @@ export function build3DTrack(
     const rocks = new THREE.InstancedMesh(rockGeo, rockMat, count);
     const dummy = new THREE.Object3D();
     for (let i = 0; i < count; i++) {
-      const s = samples[(i * 4 + 2) % SEGMENTS];
+      const s = samples[(i * 7 + 2) % SEGMENTS];
       const side = i % 2 === 0 ? 1 : -1;
       const dist = halfW + 16 + ((i * 23) % 55);
-      const sc = 4 + ((i * 17) % 14);
-      dummy.position.set(s.point.x + s.right.x * side * dist, s.point.y + sc * 0.35 - 1, s.point.z + s.right.z * side * dist);
+      const rx = s.point.x + s.right.x * side * dist;
+      const rz = s.point.z + s.right.z * side * dist;
+      const sc = nearLandmark(rx, rz, 18) ? 0.001 : 4 + ((i * 17) % 14);
+      dummy.position.set(rx, s.point.y + sc * 0.35 - 1, rz);
       dummy.scale.set(sc * 1.4, sc * 0.9, sc);
       dummy.rotation.set(0, i * 0.7, 0);
       dummy.updateMatrix();
@@ -397,12 +449,12 @@ export function build3DTrack(
     const tint = new THREE.Color();
 
     for (let i = 0; i < treeCount; i++) {
-      const s = samples[(i * 3 + 1) % SEGMENTS];
+      const s = samples[(i * 6 + 1) % SEGMENTS];
       const side = i % 2 === 0 ? 1 : -1;
       const dist = halfW + 11 + ((i * 19) % 42);
-      const sc = 0.85 + ((i * 11) % 5) * 0.1;
       const tx = s.point.x + s.right.x * side * dist;
       const tz = s.point.z + s.right.z * side * dist;
+      const sc = nearLandmark(tx, tz, 16) ? 0.001 : 0.85 + ((i * 11) % 5) * 0.1;
 
       dummy.position.set(tx, s.point.y + 2.0 * sc, tz);
       dummy.scale.set(sc, sc, sc);

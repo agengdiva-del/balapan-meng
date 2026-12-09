@@ -1055,6 +1055,7 @@ export const PaddockModal: React.FC<PaddockModalProps> = ({
                         }
                         className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
                       >
+                        <option value="advan-supra">ADVAN Supra GT</option>
                         <option value="gt3-motorsport">GT3 Motorsport</option>
                         <option value="mp4x-concept">MP4-X Concept</option>
                         <option value="solid">Solid</option>

@@ -67,7 +67,10 @@ function loadProfile(): PlayerProfile {
     if (!parsed.ownedVehicles || !parsed.activeVehicleId) return createInitialProfile();
     for (const id of Object.keys(parsed.ownedVehicles)) {
       const ov = parsed.ownedVehicles[id];
-      if (ov?.customization?.livery === 'mp4x-concept' && ov.customization.sticker === 'MP4-X') {
+      if (
+        (ov?.customization?.livery === 'mp4x-concept' && ov.customization.sticker === 'MP4-X') ||
+        (ov?.customization?.livery === 'gt3-motorsport' && ov.customization.sticker === 'ARJ PRO')
+      ) {
         ov.customization = createOwnedVehicleState(id).customization;
       }
     }

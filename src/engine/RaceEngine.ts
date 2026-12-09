@@ -49,6 +49,7 @@ interface RacerEntity {
   lateralVel: number;
   steerAngle: number;
   pitch: number;
+  slopePitch: number;
   roll: number;
   rpm: number;
   maxRpm: number;
@@ -186,7 +187,7 @@ export class RaceEngine {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = 0.86;
     this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -212,9 +213,9 @@ export class RaceEngine {
       this.composer.addPass(new RenderPass(this.scene, this.camera));
       this.bloomPass = new UnrealBloomPass(
         new THREE.Vector2(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight),
-        0.38,
-        0.45,
-        0.88,
+        0.14,
+        0.25,
+        0.96,
       );
       this.composer.addPass(this.bloomPass);
     }
@@ -272,9 +273,9 @@ export class RaceEngine {
     floorGeo.rotateX(-Math.PI / 2);
     const floorMat = new THREE.MeshStandardMaterial({
       map: floorTex,
-      roughness: 0.28,
-      metalness: 0.55,
-      envMapIntensity: 1.2,
+      roughness: 0.42,
+      metalness: 0.42,
+      envMapIntensity: 0.65,
     });
     const floor = new THREE.Mesh(floorGeo, floorMat);
     floor.receiveShadow = true;
@@ -333,12 +334,12 @@ export class RaceEngine {
 
     // Studio Softbox Area Lights on GPU
     if (!this.isSoftwareGl) {
-      const panel1 = new THREE.RectAreaLight(0xffffff, 4.2, 8, 2.5);
+      const panel1 = new THREE.RectAreaLight(0xffffff, 1.7, 8, 2.5);
       panel1.position.set(0, 5.2, 3.5);
       panel1.lookAt(0, 0.5, 0);
       this.showroomGroup.add(panel1);
 
-      const panel2 = new THREE.RectAreaLight(0x93c5fd, 2.5, 7, 2);
+      const panel2 = new THREE.RectAreaLight(0x93c5fd, 1.0, 7, 2);
       panel2.position.set(-5, 3.8, -3);
       panel2.lookAt(0, 0.5, 0);
       this.showroomGroup.add(panel2);
@@ -505,6 +506,7 @@ export class RaceEngine {
         lateralVel: 0,
         steerAngle: 0,
         pitch: 0,
+        slopePitch: 0,
         roll: 0,
         rpm: 1200,
         maxRpm: spec.engineSound === 'ev-whine' ? 16000 : 8500,
@@ -927,6 +929,15 @@ export class RaceEngine {
     racer.trackHintIdx = index;
     racer.position.y = sample.point.y + 0.04;
 
+    // Uphill/downhill slope alignment & gravity effect
+    const trackYaw = Math.atan2(sample.tangent.x, sample.tangent.z);
+    const forwardAlign = Math.cos(racer.heading - trackYaw);
+    const targetSlopePitch = -Math.asin(THREE.MathUtils.clamp(sample.tangent.y * forwardAlign, -0.45, 0.45));
+    racer.slopePitch = THREE.MathUtils.damp(racer.slopePitch, targetSlopePitch, 10, dt);
+    if (Math.abs(racer.speed) > 0.5) {
+      racer.speed -= sample.tangent.y * forwardAlign * 8.5 * dt;
+    }
+
     const maxHalf = this.activeTrack.roadWidth * 0.5 + 1.85;
     if (Math.abs(sample.lateralOffset) > maxHalf) {
       const sign = Math.sign(sample.lateralOffset);
@@ -1100,6 +1111,10 @@ export class RaceEngine {
     }
 
     this.updateLapProgress(racer, sample.u);
+    const aiTrackYaw = Math.atan2(sample.tangent.x, sample.tangent.z);
+    const aiAlign = Math.cos(racer.heading - aiTrackYaw);
+    const aiSlopePitch = -Math.asin(THREE.MathUtils.clamp(sample.tangent.y * aiAlign, -0.45, 0.45));
+    racer.slopePitch = THREE.MathUtils.damp(racer.slopePitch, aiSlopePitch, 10, dt);
     racer.roll = THREE.MathUtils.damp(racer.roll, -racer.steerAngle * 0.08, 6, dt);
     racer.pitch = THREE.MathUtils.damp(racer.pitch, isBraking ? 0.035 : -0.02, 6, dt);
     this.applyCarTransformAndVisuals(racer, dt, isBraking, lightsOn);
@@ -1107,7 +1122,8 @@ export class RaceEngine {
 
   private applyCarTransformAndVisuals(racer: RacerEntity, dt: number, braking: boolean, lightsOn: boolean): void {
     racer.rig.root.position.copy(racer.position);
-    racer.rig.root.rotation.set(0, racer.heading, 0);
+    racer.rig.root.rotation.order = 'YXZ';
+    racer.rig.root.rotation.set(racer.slopePitch, racer.heading, 0);
     racer.rig.chassisGroup.rotation.x = racer.pitch;
     racer.rig.chassisGroup.rotation.z = racer.roll;
 
@@ -1120,17 +1136,17 @@ export class RaceEngine {
     }
 
     // Brake light & glowing disc heat
-    racer.rig.tailLightMaterial.emissiveIntensity = braking ? 5.2 : lightsOn ? 2.2 : 0.9;
-    const discHeat = braking && racer.speed > 18 ? 1.4 : 0;
+    racer.rig.tailLightMaterial.emissiveIntensity = braking ? 2.8 : lightsOn ? 1.5 : 0.7;
+    const discHeat = braking && racer.speed > 18 ? 1.2 : 0;
     for (const dm of racer.rig.brakeDiscMaterials) {
       dm.emissive.setHex(0xff4500);
       dm.emissiveIntensity = THREE.MathUtils.damp(dm.emissiveIntensity, discHeat, 7, dt);
     }
 
     // Active headlights & volumetric cones at night/rain/fog
-    racer.rig.headLightMaterial.emissiveIntensity = lightsOn ? 4.8 : 1.5;
+    racer.rig.headLightMaterial.emissiveIntensity = lightsOn ? 2.6 : 1.0;
     for (const spot of racer.rig.headLightSpots) {
-      spot.intensity = lightsOn ? 52 : 0;
+      spot.intensity = lightsOn ? 28 : 0;
     }
     for (const beam of racer.rig.headLightBeams) {
       beam.visible = lightsOn;

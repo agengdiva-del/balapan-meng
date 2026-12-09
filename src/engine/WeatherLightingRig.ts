@@ -32,6 +32,7 @@ export function setupStudioEnvironment(renderer: THREE.WebGLRenderer, scene: THR
   const pmremGenerator = new THREE.PMREMGenerator(renderer);
   const envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = envTex;
+  scene.environmentIntensity = 0.55;
   pmremGenerator.dispose();
   return envTex;
 }
@@ -40,11 +41,11 @@ export function createWeatherLightingRig(scene: THREE.Scene, isSoftwareGl: boole
   const disposables: Array<{ dispose: () => void }> = [];
 
   // 1. Hemisphere Light (sky/ground gradient)
-  const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x334155, 0.75);
+  const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x334155, 0.58);
   scene.add(hemiLight);
 
   // 2. Key Sun / Moon Directional Light (follows focus car for crisp shadows)
-  const sunLight = new THREE.DirectionalLight(0xfff1d6, 2.2);
+  const sunLight = new THREE.DirectionalLight(0xfff1dc, 1.45);
   sunLight.position.set(45, 70, 35);
   sunLight.castShadow = !isSoftwareGl;
   sunLight.shadow.mapSize.width = 2048;
@@ -132,17 +133,17 @@ export function createWeatherLightingRig(scene: THREE.Scene, isSoftwareGl: boole
         float h = clamp(dir.y, 0.0, 1.0);
         vec3 col = mix(uHorizonColor, uTopColor, pow(h, 0.52));
         float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
-        col += uSunColor * pow(sunDot, 64.0) * (1.35 - uNightFactor * 0.85);
-        col += uSunColor * pow(sunDot, 5.0) * 0.28 * (1.0 - uNightFactor * 0.72);
+        col += uSunColor * pow(sunDot, 64.0) * (0.6 - uNightFactor * 0.4);
+        col += uSunColor * pow(sunDot, 5.0) * 0.14 * (1.0 - uNightFactor * 0.72);
 
         // Drifting clouds projected onto upper sky dome
         if (dir.y > 0.03) {
           vec2 cloudUv = dir.xz / (dir.y + 0.18) * 1.4 + vec2(uTime * 0.015, uTime * 0.008);
           float c = fbm(cloudUv);
           float density = smoothstep(0.48 - uCloudCover * 0.22, 0.85, c) * smoothstep(0.03, 0.25, dir.y);
-          vec3 cloudLit = mix(vec3(0.95, 0.96, 1.0), uSunColor * 1.15, pow(sunDot, 2.0) * 0.65);
+          vec3 cloudLit = mix(vec3(0.86, 0.89, 0.94), uSunColor * 0.92, pow(sunDot, 2.0) * 0.45);
           cloudLit = mix(cloudLit, vec3(0.14, 0.19, 0.28), uNightFactor * 0.85);
-          col = mix(col, cloudLit, density * 0.72);
+          col = mix(col, cloudLit, density * 0.58);
         }
 
         if (uNightFactor > 0.2 && dir.y > 0.06) {
@@ -238,24 +239,24 @@ export function createWeatherLightingRig(scene: THREE.Scene, isSoftwareGl: boole
       _sunC.setHex(0x7dd3fc);
       _hemiSky.setHex(0x1e3a5f);
       _hemiGnd.setHex(0x090d16);
-      sunLight.intensity = 0.75;
-      hemiLight.intensity = 0.58;
+      sunLight.intensity = 0.62;
+      hemiLight.intensity = 0.45;
     } else if (sunsetAmount > 0.35) {
       _topC.setHex(0x1d3557).lerp(new THREE.Color(0x0f172a), nightAmount);
-      _horC.setHex(0xf97316).lerp(new THREE.Color(0xfdba74), 0.35);
-      _sunC.setHex(0xff9e44);
-      _hemiSky.setHex(0xfb923c);
+      _horC.setHex(0xd97742).lerp(new THREE.Color(0xe5a97c), 0.35);
+      _sunC.setHex(0xffb570);
+      _hemiSky.setHex(0xd99262);
       _hemiGnd.setHex(0x27272a);
-      sunLight.intensity = 2.0;
-      hemiLight.intensity = 0.8;
+      sunLight.intensity = 1.35;
+      hemiLight.intensity = 0.56;
     } else {
-      _topC.setHex(0x145ea8);
-      _horC.setHex(0x9dc7e8);
-      _sunC.setHex(0xfff6e0);
-      _hemiSky.setHex(0xa8d4ff);
-      _hemiGnd.setHex(0x3f4752);
-      sunLight.intensity = 2.65;
-      hemiLight.intensity = 0.98;
+      _topC.setHex(0x1a5c9e);
+      _horC.setHex(0x8fb8de);
+      _sunC.setHex(0xfff1dc);
+      _hemiSky.setHex(0x9bc7ef);
+      _hemiGnd.setHex(0x3b424d);
+      sunLight.intensity = 1.55;
+      hemiLight.intensity = 0.62;
     }
 
     // Weather adjustments
@@ -312,8 +313,8 @@ export function createWeatherLightingRig(scene: THREE.Scene, isSoftwareGl: boole
 
     // Polished & wet road specular reflection adjustment
     if (roadMaterial) {
-      const targetRough = weather === 'rain' || weather === 'storm' ? 0.20 : 0.46;
-      const targetEnv = weather === 'rain' || weather === 'storm' ? 1.95 : 1.15;
+      const targetRough = weather === 'rain' || weather === 'storm' ? 0.28 : 0.66;
+      const targetEnv = weather === 'rain' || weather === 'storm' ? 1.05 : 0.52;
       roadMaterial.roughness = THREE.MathUtils.damp(roadMaterial.roughness, targetRough, 3, dt);
       roadMaterial.envMapIntensity = THREE.MathUtils.damp(roadMaterial.envMapIntensity, targetEnv, 3, dt);
     }

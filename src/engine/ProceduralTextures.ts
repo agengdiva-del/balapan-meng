@@ -215,47 +215,34 @@ export function createMP4XWheelSidewallTexture(
   const cx = 256;
   const cy = 256;
 
-  // Rubber tire base
-  ctx.fillStyle = '#101216';
+  // Clean black rubber tire base (matches reference ADVAN Supra)
+  ctx.fillStyle = '#111318';
   ctx.fillRect(0, 0, size, size);
 
-  // Subtle tire shoulder tread & rib
-  ctx.strokeStyle = '#1b1f27';
+  // Subtle tire shoulder rib
+  ctx.strokeStyle = '#1a1e26';
   ctx.lineWidth = 10;
   ctx.beginPath();
-  ctx.arc(cx, cy, 234, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 232, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Signature yellow endurance tire lettering & rim-edge arc (matching reference GT3 car)
-  ctx.strokeStyle = '#facc15';
-  ctx.lineWidth = 10;
+  ctx.strokeStyle = '#191d25';
+  ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.arc(cx, cy, 208, -0.82, 0.82);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(cx, cy, 208, Math.PI - 0.82, Math.PI + 0.82);
+  ctx.arc(cx, cy, 206, 0, Math.PI * 2);
   ctx.stroke();
 
-  ctx.save();
-  ctx.fillStyle = '#fde047';
-  ctx.font = 'italic 800 24px "Exo 2", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('DUNLOP', cx, cy - 208);
-  ctx.fillText('GT3 PRO', cx, cy + 208);
-  ctx.restore();
-
-  // Inner metallic rim lip
-  ctx.strokeStyle = useAeroDisc ? '#38bdf8' : '#475569';
-  ctx.lineWidth = 5;
+  // Bright polished silver/machined outer wheel barrel lip
+  ctx.strokeStyle = useAeroDisc ? '#38bdf8' : '#e2e8f0';
+  ctx.lineWidth = 14;
   ctx.beginPath();
-  ctx.arc(cx, cy, 174, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 173, 0, Math.PI * 2);
   ctx.stroke();
 
   if (useAeroDisc) {
     ctx.fillStyle = '#0b0e14';
     ctx.beginPath();
-    ctx.arc(cx, cy, 168, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 166, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = '#181e29';
@@ -270,43 +257,59 @@ export function createMP4XWheelSidewallTexture(
       ctx.restore();
     }
   } else {
-    // Dark recessed brake rotor cavity behind open GT3 twin-spokes
-    ctx.fillStyle = '#1e2430';
+    // Dark recessed brake rotor cavity behind open 5-spoke Advan GT spokes
+    ctx.fillStyle = '#191e26';
     ctx.beginPath();
-    ctx.arc(cx, cy, 168, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 166, 0, Math.PI * 2);
     ctx.fill();
 
-    // Outer barrel
-    ctx.strokeStyle = rimColor === '#0f172a' ? '#111827' : rimColor;
-    ctx.lineWidth = 18;
+    // Inner bright rim flange
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 8;
     ctx.beginPath();
     ctx.arc(cx, cy, 160, 0, Math.PI * 2);
     ctx.stroke();
 
-    // 5 Twin Y-Spoke Motorsport Wheel Geometry
-    ctx.strokeStyle = rimColor === '#0f172a' ? '#151b26' : rimColor;
-    ctx.lineCap = 'round';
-    ctx.lineWidth = 14;
+    // 5 Clean Tapered Advan GT Racing Spokes
+    const spokeColor = rimColor === '#0f172a' ? '#f1f5f9' : rimColor;
+    ctx.fillStyle = spokeColor;
     for (let i = 0; i < 5; i++) {
-      const baseAng = (i / 5) * Math.PI * 2;
-      for (const offset of [-0.14, 0.14]) {
-        ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(baseAng) * 34, cy + Math.sin(baseAng) * 34);
-        ctx.lineTo(cx + Math.cos(baseAng + offset) * 158, cy + Math.sin(baseAng + offset) * 158);
-        ctx.stroke();
-      }
+      const ang = (i / 5) * Math.PI * 2 - Math.PI / 2;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(ang);
+      ctx.beginPath();
+      ctx.moveTo(-16, 28);
+      ctx.lineTo(16, 28);
+      ctx.lineTo(11, 160);
+      ctx.lineTo(-11, 160);
+      ctx.closePath();
+      ctx.fill();
+
+      // Subtle machined spoke edge highlight
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
     }
   }
 
-  // Center-lock motorsport hub & metallic lugs
+  // Center-lock / 5-lug silver motorsport hub
   ctx.fillStyle = '#cbd5e1';
   ctx.beginPath();
-  ctx.arc(cx, cy, 26, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 34, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#1d4ed8';
+  ctx.fillStyle = '#1e293b';
   ctx.beginPath();
-  ctx.arc(cx, cy, 14, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 12, 0, Math.PI * 2);
   ctx.fill();
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    ctx.fillStyle = '#334155';
+    ctx.beginPath();
+    ctx.arc(cx + Math.cos(a) * 22, cy + Math.sin(a) * 22, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   return configureColorTexture(new THREE.CanvasTexture(canvas), maxAnisotropy);
 }
@@ -353,16 +356,162 @@ export function createWindshieldBannerTexture(maxAnisotropy: number): THREE.Canv
   canvas.height = 128;
   const ctx = canvas.getContext('2d')!;
 
-  ctx.fillStyle = '#090d16';
+  ctx.fillStyle = '#090b10';
   ctx.fillRect(0, 0, 512, 128);
-  ctx.fillStyle = '#1d4ed8';
-  ctx.fillRect(0, 108, 512, 12);
+  ctx.fillStyle = '#dc2626';
+  ctx.fillRect(0, 114, 512, 10);
 
   ctx.fillStyle = '#f8fafc';
-  ctx.font = 'italic 900 44px "Exo 2", sans-serif';
+  ctx.font = 'italic 900 48px "Exo 2", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('ARJAWINANGUN GT3', 256, 56);
+  ctx.fillText('YOKOHAMA', 256, 58);
+
+  return configureColorTexture(new THREE.CanvasTexture(canvas), maxAnisotropy);
+}
+
+export function createSupraSideLiveryTexture(
+  primary: string,
+  secondary: string,
+  sticker: string,
+  maxAnisotropy: number,
+  mirrored = false,
+): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = primary;
+  ctx.fillRect(0, 0, 1024, 512);
+
+  if (mirrored) {
+    ctx.save();
+    ctx.translate(1024, 0);
+    ctx.scale(-1, 1);
+  }
+
+  // Rear quarter bold ADVAN diagonal Red/Black slash stripes (x = 580..1024 is rear, x = 0..240 is front)
+  ctx.fillStyle = secondary;
+  const stripes: Array<[number, number, number]> = [
+    [590, 520, 42],
+    [655, 585, 38],
+    [715, 645, 58],
+    [795, 725, 220],
+  ];
+  for (const [bx, tx, w] of stripes) {
+    ctx.beginPath();
+    ctx.moveTo(bx, 512);
+    ctx.lineTo(tx, 0);
+    ctx.lineTo(tx + w, 0);
+    ctx.lineTo(bx + w, 512);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Front lower nose & bumper edge in ADVAN Red
+  ctx.fillStyle = secondary;
+  ctx.beginPath();
+  ctx.moveTo(0, 210);
+  ctx.lineTo(145, 285);
+  ctx.lineTo(185, 512);
+  ctx.lineTo(0, 512);
+  ctx.closePath();
+  ctx.fill();
+
+  // YOKOHAMA decal over front fender
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'italic 900 32px "Exo 2", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('YOKOHAMA', 120, 220);
+
+  // Stacked door sponsor badges behind front wheel (GR, HKS, BRIDE)
+  ctx.fillStyle = '#dc2626';
+  ctx.fillRect(285, 290, 32, 22);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 18px "Exo 2", sans-serif';
+  ctx.fillText('GR', 289, 302);
+
+  ctx.font = '800 17px "Exo 2", sans-serif';
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillText('MAX ORIDO', 285, 338);
+  ctx.fillText('HKS', 285, 366);
+  ctx.fillText('BRIDE', 285, 394);
+  ctx.fillText('ADVAN GT', 285, 422);
+
+  // Bold iconic lower door ADVAN lettering (un-mirrored text so it reads cleanly on both sides!)
+  if (mirrored) {
+    ctx.restore();
+  }
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'italic 900 112px "Exo 2", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText((sticker || 'ADVAN').slice(0, 10), mirrored ? 485 : 540, 428);
+
+  return configureColorTexture(new THREE.CanvasTexture(canvas), maxAnisotropy);
+}
+
+export function createSupraHoodTexture(
+  primary: string,
+  secondary: string,
+  sticker: string,
+  maxAnisotropy: number,
+): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = primary;
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Red front nose hood cap (top of canvas corresponds to front nose)
+  ctx.fillStyle = secondary;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(512, 0);
+  ctx.lineTo(512, 148);
+  ctx.quadraticCurveTo(256, 178, 0, 148);
+  ctx.closePath();
+  ctx.fill();
+
+  // Diagonal ADVAN red slash across hood
+  ctx.fillStyle = secondary;
+  ctx.beginPath();
+  ctx.moveTo(270, 290);
+  ctx.lineTo(445, 290);
+  ctx.lineTo(395, 445);
+  ctx.lineTo(220, 445);
+  ctx.closePath();
+  ctx.fill();
+
+  // GR square badge + MAX ORIDO + ADVAN hood decal
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(216, 172, 80, 34);
+  ctx.fillStyle = '#dc2626';
+  ctx.fillRect(256, 172, 40, 34);
+  ctx.fillStyle = '#0f172a';
+  ctx.font = '900 22px "Exo 2", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('G', 236, 190);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText('R', 276, 190);
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '800 22px "Exo 2", sans-serif';
+  ctx.fillText('MAX ORIDO', 256, 240);
+
+  ctx.save();
+  ctx.translate(256, 365);
+  ctx.rotate(-0.18);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'italic 900 68px "Exo 2", sans-serif';
+  ctx.fillText((sticker || 'ADVAN').slice(0, 10), 0, 0);
+  ctx.restore();
 
   return configureColorTexture(new THREE.CanvasTexture(canvas), maxAnisotropy);
 }
@@ -498,7 +647,17 @@ export function createCarLiveryTexture(
     ctx.fillRect(fx, fy, 2, 2);
   }
 
-  if (livery === 'gt3-motorsport') {
+  if (livery === 'advan-supra') {
+    // Gloss Black + Red ADVAN diagonal accent base for molded shell parts
+    ctx.fillStyle = secondary;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(130, 0);
+    ctx.lineTo(190, 512);
+    ctx.lineTo(0, 512);
+    ctx.closePath();
+    ctx.fill();
+  } else if (livery === 'gt3-motorsport') {
     // BMW M6 GT3 inspired royal-blue base with diagonal white/light-blue racing bands & sponsor plaques
     ctx.fillStyle = '#38bdf8';
     ctx.beginPath();
@@ -687,3 +846,111 @@ export function createShowroomFloorTexture(maxAnisotropy: number): THREE.CanvasT
   tex.repeat.set(16, 16);
   return configureColorTexture(tex, maxAnisotropy);
 }
+
+export function createMosqueDomeTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(0, 0, 512, 256);
+
+  // Iconic green & white chevron/diamond mosaic pattern from Masjid Jami' Fadlullah
+  const cols = 16;
+  const rows = 8;
+  const cw = 512 / cols;
+  const rh = 256 / rows;
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = c * cw;
+      const y = r * rh;
+      ctx.fillStyle = (r + c) % 2 === 0 ? '#15803d' : '#f1f5f9';
+      ctx.beginPath();
+      ctx.moveTo(x + cw * 0.5, y);
+      ctx.lineTo(x + cw, y + rh * 0.5);
+      ctx.lineTo(x + cw * 0.5, y + rh);
+      ctx.lineTo(x, y + rh * 0.5);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = '#0f5132';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  return configureColorTexture(tex, maxAnisotropy);
+}
+
+export function createClayRoofTexture(maxAnisotropy: number, baseHex = '#6d3623'): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, 256, 256);
+
+  for (let y = 0; y < 256; y += 16) {
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.fillRect(0, y, 256, 3);
+    for (let x = (y / 16) % 2 === 0 ? 0 : 12; x < 256; x += 24) {
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      ctx.fillRect(x + 2, y + 4, 18, 10);
+      ctx.fillStyle = 'rgba(0,0,0,0.2)';
+      ctx.fillRect(x, y + 3, 2, 13);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 3);
+  return configureColorTexture(tex, maxAnisotropy);
+}
+
+export function createLandmarkSignTexture(
+  bgColor: string,
+  textColor: string,
+  line1: string,
+  line2: string,
+  maxAnisotropy: number,
+  stripeColor?: string,
+): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 192;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = bgColor;
+  ctx.fillRect(0, 0, 512, 192);
+
+  if (stripeColor) {
+    ctx.fillStyle = stripeColor;
+    ctx.fillRect(0, 0, 512, 16);
+    ctx.fillRect(0, 176, 512, 16);
+  }
+
+  ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(4, 4, 504, 184);
+
+  ctx.fillStyle = textColor;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '800 42px "Exo 2", sans-serif';
+  ctx.fillText(line1, 256, line2 ? 72 : 96);
+
+  if (line2) {
+    ctx.font = '700 30px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(line2, 256, 130);
+  }
+
+  return configureColorTexture(new THREE.CanvasTexture(canvas), maxAnisotropy);
+}
+

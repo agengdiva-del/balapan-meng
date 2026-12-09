@@ -304,17 +304,17 @@ export function createDefaultUpgrades(): UpgradeLevels {
 export function createDefaultCustomization(spec: VehicleSpec): VehicleCustomization {
   const isDefaultHero = spec.id === 'sports-car-2' || spec.id === 'city-car-2';
   return {
-    bodyColor: isDefaultHero ? '#1d4ed8' : spec.defaultColor,
-    secondaryColor: isDefaultHero ? '#f8fafc' : spec.accentColor,
-    rimColor: '#0f172a',
-    headlightTint: '#fde047',
-    livery: 'gt3-motorsport',
+    bodyColor: isDefaultHero ? '#0c0f14' : spec.defaultColor,
+    secondaryColor: isDefaultHero ? '#dc2626' : spec.accentColor,
+    rimColor: '#f1f5f9',
+    headlightTint: '#f8fafc',
+    livery: 'advan-supra',
     rimStyle: '5-spoke',
     bodyKit: 'widebody-gt',
-    sticker: 'ARJ PRO',
+    sticker: 'ADVAN',
     racingNumber: '07',
-    metallic: 0.78,
-    roughness: 0.16,
+    metallic: 0.72,
+    roughness: 0.14,
   };
 }
 
