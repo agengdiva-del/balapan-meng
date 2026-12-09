@@ -220,7 +220,9 @@ export interface RaceTelemetry {
   playerNormPos: { x: number; z: number; heading: number };
   aiNormPositions: Array<{ x: number; z: number; isLeader: boolean }>;
   nitroActive: boolean;
+  braking: boolean;
   rivalScreenMarkers: Array<{ x: number; y: number; rank: number; dist: number }>;
+  nearbyRivals: Array<{ name: string; gapSec: number; ahead: boolean; position: number }>;
 }
 
 export interface RaceResultSummary {

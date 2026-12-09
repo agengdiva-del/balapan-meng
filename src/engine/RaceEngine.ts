@@ -74,6 +74,11 @@ interface RacerEntity {
   aiSkill: number;
   aiMistakeTimer: number;
   aiPitDone: boolean;
+  aiCondition: 'normal' | 'mogok' | 'terbakar';
+  aiScheduledFailure: 'normal' | 'mogok' | 'terbakar';
+  aiFailureAtSec: number;
+  aiFailureSide: 1 | -1;
+  aiSurgePhase: number;
 }
 
 const AI_NAMES = [
@@ -141,6 +146,9 @@ export class RaceEngine {
   private raceFinishedNotified = false;
   private lastTelemetryEmit = 0;
   private playerNitroActive = false;
+  private lastPlayerBraking = false;
+  private smoothedSteer = 0;
+  private gyroSteer = 0;
 
   // Sparks particle pool
   private sparkPoints: THREE.Points;
@@ -148,11 +156,24 @@ export class RaceEngine {
   private sparkVelocities: Float32Array;
   private sparkLife = 0;
 
-  // Tire smoke / rain spray particle pool
+  // Tire smoke / sand dust / rain spray particle pool
   private sprayPoints: THREE.Points;
   private sprayPositions: Float32Array;
   private sprayVelocities: Float32Array;
   private sprayCursor = 0;
+
+  // AI Breakdown smoke & fire particle pools
+  private smokePoints: THREE.Points;
+  private smokePositions: Float32Array;
+  private smokeVelocities: Float32Array;
+  private smokeLife: Float32Array;
+  private smokeCursor = 0;
+
+  private firePoints: THREE.Points;
+  private firePositions: Float32Array;
+  private fireVelocities: Float32Array;
+  private fireLife: Float32Array;
+  private fireCursor = 0;
 
   // Inputs
   public input: InputState = {
@@ -253,15 +274,58 @@ export class RaceEngine {
     const sprayGeo = new THREE.BufferGeometry();
     sprayGeo.setAttribute('position', new THREE.BufferAttribute(this.sprayPositions, 3));
     const sprayMat = new THREE.PointsMaterial({
-      color: 0xe2e8f0,
-      size: 0.42,
+      color: 0xd6c39c,
+      size: 0.48,
       transparent: true,
-      opacity: 0.35,
+      opacity: 0.38,
       depthWrite: false,
     });
     this.sprayPoints = new THREE.Points(sprayGeo, sprayMat);
     this.sprayPoints.frustumCulled = false;
     this.scene.add(this.sprayPoints);
+
+    // Init AI Breakdown Smoke Pool
+    const smokeCount = 160;
+    this.smokePositions = new Float32Array(smokeCount * 3);
+    this.smokeVelocities = new Float32Array(smokeCount * 3);
+    this.smokeLife = new Float32Array(smokeCount);
+    for (let i = 0; i < smokeCount; i++) {
+      this.smokePositions[i * 3 + 1] = -999;
+    }
+    const smokeGeo = new THREE.BufferGeometry();
+    smokeGeo.setAttribute('position', new THREE.BufferAttribute(this.smokePositions, 3));
+    const smokeMat = new THREE.PointsMaterial({
+      color: 0x374151,
+      size: 1.45,
+      transparent: true,
+      opacity: 0.56,
+      depthWrite: false,
+    });
+    this.smokePoints = new THREE.Points(smokeGeo, smokeMat);
+    this.smokePoints.frustumCulled = false;
+    this.scene.add(this.smokePoints);
+
+    // Init AI Engine Fire Pool
+    const fireCount = 110;
+    this.firePositions = new Float32Array(fireCount * 3);
+    this.fireVelocities = new Float32Array(fireCount * 3);
+    this.fireLife = new Float32Array(fireCount);
+    for (let i = 0; i < fireCount; i++) {
+      this.firePositions[i * 3 + 1] = -999;
+    }
+    const fireGeo = new THREE.BufferGeometry();
+    fireGeo.setAttribute('position', new THREE.BufferAttribute(this.firePositions, 3));
+    const fireMat = new THREE.PointsMaterial({
+      color: 0xf97316,
+      size: 1.05,
+      transparent: true,
+      opacity: 0.88,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    this.firePoints = new THREE.Points(fireGeo, fireMat);
+    this.firePoints.frustumCulled = false;
+    this.scene.add(this.firePoints);
 
     this.bindEvents();
     this.startLoop();
@@ -418,6 +482,9 @@ export class RaceEngine {
     this.currentLapStart = 0;
     this.bestLapTime = null;
     this.raceFinishedNotified = false;
+    this.smoothedSteer = 0;
+    this.gyroSteer = 0;
+    this.lastPlayerBraking = false;
     this.cameraMode = 'chase';
 
     const trackDef = getTrackById(config.trackId);
@@ -449,6 +516,17 @@ export class RaceEngine {
             : config.difficulty === 'Legenda'
               ? 1.01
               : 0.88;
+
+    const aiSlots: number[] = [];
+    for (let s = 0; s < totalCars; s++) {
+      if (s !== playerGridSlot) aiSlots.push(s);
+    }
+    // Shuffle AI slots deterministically-ish to pick realistic mechanical failure & engine fire incidents
+    const shuffledAi = [...aiSlots].sort(() => Math.random() - 0.5);
+    const fireSlotSet = new Set<number>(shuffledAi.length >= 4 ? [shuffledAi[0]] : []);
+    const mogokSlotSet = new Set<number>(
+      shuffledAi.length >= 6 ? [shuffledAi[1], shuffledAi[2]] : shuffledAi.length >= 3 ? [shuffledAi[1]] : [],
+    );
 
     for (let slot = 0; slot < totalCars; slot++) {
       const isPlayer = slot === playerGridSlot;
@@ -492,6 +570,14 @@ export class RaceEngine {
       rig.root.position.copy(pos);
       rig.root.rotation.y = heading;
 
+      const scheduledFailure: 'normal' | 'mogok' | 'terbakar' = isPlayer
+        ? 'normal'
+        : fireSlotSet.has(slot)
+          ? 'terbakar'
+          : mogokSlotSet.has(slot)
+            ? 'mogok'
+            : 'normal';
+
       const entity: RacerEntity = {
         id: isPlayer ? 'player' : `ai-${slot}`,
         name: isPlayer ? driverName : AI_NAMES[slot % AI_NAMES.length],
@@ -527,9 +613,14 @@ export class RaceEngine {
         pitRequested: false,
         aiLaneOffset: laneSide,
         aiTargetOffset: laneSide,
-        aiSkill: difficultyBase + ((slot % 5) - 2) * 0.025,
+        aiSkill: difficultyBase + ((slot % 5) - 2) * 0.028,
         aiMistakeTimer: 0,
         aiPitDone: false,
+        aiCondition: 'normal',
+        aiScheduledFailure: scheduledFailure,
+        aiFailureAtSec: scheduledFailure === 'normal' ? -1 : 18 + Math.random() * 34,
+        aiFailureSide: slot % 2 === 0 ? -1 : 1,
+        aiSurgePhase: slot * 1.37,
       };
 
       this.racers.push(entity);
@@ -569,6 +660,10 @@ export class RaceEngine {
     this.audio.playShiftPop();
   }
 
+  public setGyroSteer(val: number): void {
+    this.gyroSteer = THREE.MathUtils.clamp(val, -1, 1);
+  }
+
   private cleanupRace(): void {
     for (const r of this.racers) {
       this.scene.remove(r.rig.root);
@@ -582,6 +677,16 @@ export class RaceEngine {
       this.activeTrack = null;
     }
     this.sparkPoints.visible = false;
+    for (let i = 0; i < this.smokeLife.length; i++) {
+      this.smokeLife[i] = 0;
+      this.smokePositions[i * 3 + 1] = -999;
+    }
+    for (let i = 0; i < this.fireLife.length; i++) {
+      this.fireLife[i] = 0;
+      this.firePositions[i * 3 + 1] = -999;
+    }
+    (this.smokePoints.geometry.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true;
+    (this.firePoints.geometry.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true;
   }
 
   private bindEvents(): void {
@@ -739,9 +844,10 @@ export class RaceEngine {
     // Car-to-car collisions
     this.resolveCarCollisions();
 
-    // Update spark & tire spray particles
+    // Update spark, tire/sand spray, and AI smoke/fire particles
     this.updateSparks(dt);
     this.updateTireSpray(dt);
+    this.updateFailureParticles(dt);
 
     // Update camera
     this.updateRaceCamera(dt);
@@ -799,10 +905,17 @@ export class RaceEngine {
       this.keysHeld.has('ShiftLeft') || this.keysHeld.has('ShiftRight') || this.keysHeld.has('KeyN');
     const kHandbrake = this.keysHeld.has('Space');
 
+    const steer =
+      Math.abs(kLeft - kRight) > 0.01
+        ? kLeft - kRight
+        : Math.abs(this.input.steer) > 0.01
+          ? this.input.steer
+          : this.gyroSteer;
+
     return {
       throttle: Math.max(kThrottle, this.input.throttle),
       brake: Math.max(kBrake, this.input.brake),
-      steer: Math.abs(kLeft - kRight) > 0.01 ? kLeft - kRight : this.input.steer,
+      steer,
       nitro: kNitro || this.input.nitro,
       handbrake: kHandbrake || this.input.handbrake,
     };
@@ -894,29 +1007,32 @@ export class RaceEngine {
       racer.speed = 0;
     }
 
-    // Steering & Downforce grip
+    // Smooth, lowered navigation / steering sensitivity
+    this.smoothedSteer = THREE.MathUtils.damp(this.smoothedSteer, inp.steer, 5.8, dt);
+    const activeSteer = Math.abs(this.smoothedSteer) < 0.008 ? 0 : this.smoothedSteer;
+
     const speedNorm = Math.min(1, Math.abs(racer.speed) / 55);
     const aeroGrip = 1 + (stats.downforce / 100) * speedNorm * 0.42;
     const totalGrip = weatherGrip * wearPenalty * aeroGrip * (inp.handbrake ? 0.55 : 1.0);
     const turnRate =
-      (1.55 + (stats.handling / 100) * 0.95) *
-      (0.35 + 0.65 * Math.min(1, Math.abs(racer.speed) / 14)) *
-      (1 - speedNorm * 0.34) *
-      Math.min(1.25, totalGrip);
+      (0.86 + (stats.handling / 100) * 0.48) *
+      (0.32 + 0.68 * Math.min(1, Math.abs(racer.speed) / 16)) *
+      (1 - speedNorm * 0.42) *
+      Math.min(1.18, totalGrip);
 
-    const targetSteer = inp.steer * 0.42;
-    racer.steerAngle = THREE.MathUtils.damp(racer.steerAngle, targetSteer, 11, dt);
+    const targetSteer = activeSteer * 0.38;
+    racer.steerAngle = THREE.MathUtils.damp(racer.steerAngle, targetSteer, 10, dt);
 
     if (Math.abs(racer.speed) > 0.4) {
       const dirSign = racer.speed >= 0 ? 1 : -1;
-      racer.heading += inp.steer * turnRate * dirSign * dt;
+      racer.heading += activeSteer * turnRate * dirSign * dt;
     }
 
     // Lateral velocity & drift slip
     const forwardX = Math.sin(racer.heading);
     const forwardZ = Math.cos(racer.heading);
-    const targetLat = -inp.steer * racer.speed * (inp.handbrake ? 0.32 : 0.14) / Math.max(0.55, totalGrip);
-    racer.lateralVel = THREE.MathUtils.damp(racer.lateralVel, targetLat, 5.5 * totalGrip, dt);
+    const targetLat = -activeSteer * racer.speed * (inp.handbrake ? 0.28 : 0.11) / Math.max(0.6, totalGrip);
+    racer.lateralVel = THREE.MathUtils.damp(racer.lateralVel, targetLat, 6.0 * totalGrip, dt);
 
     const rightX = Math.cos(racer.heading);
     const rightZ = -Math.sin(racer.heading);
@@ -924,7 +1040,7 @@ export class RaceEngine {
     racer.position.x += (forwardX * racer.speed + rightX * racer.lateralVel) * dt;
     racer.position.z += (forwardZ * racer.speed + rightZ * racer.lateralVel) * dt;
 
-    // Sample Track bounds, elevation, guardrails & lap progress
+    // Sample Track bounds, elevation, sandy shoulder & non-sticking guardrails
     const { sample, index } = this.activeTrack.sampleClosest(racer.position, racer.trackHintIdx);
     racer.trackHintIdx = index;
     racer.position.y = sample.point.y + 0.04;
@@ -938,36 +1054,38 @@ export class RaceEngine {
       racer.speed -= sample.tangent.y * forwardAlign * 8.5 * dt;
     }
 
-    const maxHalf = this.activeTrack.roadWidth * 0.5 + 1.85;
+    // Outer boundary inside 6.5m sandy shoulder with clean elastic rebound (car never sticks to wall)
+    const maxHalf = this.activeTrack.roadWidth * 0.5 + 5.1;
     if (Math.abs(sample.lateralOffset) > maxHalf) {
       const sign = Math.sign(sample.lateralOffset);
-      racer.position.x = sample.point.x + sample.right.x * sign * maxHalf;
-      racer.position.z = sample.point.z + sample.right.z * sign * maxHalf;
+      const bounceOffset = maxHalf - 0.55;
+      racer.position.x = sample.point.x + sample.right.x * sign * bounceOffset;
+      racer.position.z = sample.point.z + sample.right.z * sign * bounceOffset;
 
-      // Guardrail impact
-      if (Math.abs(racer.speed) > 12) {
-        const impactStrength = Math.min(1, Math.abs(racer.speed) / 70);
-        racer.damage = Math.min(100, racer.damage + impactStrength * 9);
-        racer.speed *= 0.72;
-        this.shakeIntensity = Math.max(this.shakeIntensity, impactStrength * 0.55);
-        this.hitstopTimer = Math.max(this.hitstopTimer, impactStrength > 0.55 ? 0.045 : 0);
+      if (Math.abs(racer.speed) > 14) {
+        const impactStrength = Math.min(1, Math.abs(racer.speed) / 75);
+        racer.damage = Math.min(100, racer.damage + impactStrength * 6);
+        racer.speed *= 0.86;
+        this.shakeIntensity = Math.max(this.shakeIntensity, impactStrength * 0.42);
         this.spawnSparks(racer.position);
         this.audio.playImpact(impactStrength);
-        // Visual bumper deformation
-        racer.rig.frontBumper.rotation.z = (Math.random() - 0.5) * 0.18 * (racer.damage / 100);
-        racer.rig.frontBumper.rotation.x = 0.12 * (racer.damage / 100);
+        racer.rig.frontBumper.rotation.z = (Math.random() - 0.5) * 0.14 * (racer.damage / 100);
+        racer.rig.frontBumper.rotation.x = 0.09 * (racer.damage / 100);
       } else {
-        racer.speed *= 0.9;
+        racer.speed *= 0.95;
       }
-      // Realign slightly with tangent
-      const tanAngle = Math.atan2(sample.tangent.x, sample.tangent.z);
-      const diff = Math.atan2(Math.sin(tanAngle - racer.heading), Math.cos(tanAngle - racer.heading));
-      racer.heading += diff * 0.35;
+
+      // Elastic inward bounce & deflect heading back toward track center
+      racer.lateralVel = -sign * Math.max(2.6, Math.min(8.5, Math.abs(racer.speed) * 0.22));
+      const escapeAngle = trackYaw - sign * 0.16;
+      const diff = Math.atan2(Math.sin(escapeAngle - racer.heading), Math.cos(escapeAngle - racer.heading));
+      racer.heading += diff * 0.72;
+      this.smoothedSteer *= 0.35;
     }
 
-    // Off-road curb slowdown
-    if (Math.abs(sample.lateralOffset) > this.activeTrack.roadWidth * 0.5 + 0.2) {
-      racer.speed *= Math.max(0.85, 1 - dt * 1.4);
+    // Sandy border drag when off asphalt onto sandy runoff
+    if (Math.abs(sample.lateralOffset) > this.activeTrack.roadWidth * 0.5 + 1.1) {
+      racer.speed *= Math.max(0.92, 1 - dt * 0.95);
     }
 
     // Tire wear & Fuel consumption
@@ -1009,11 +1127,12 @@ export class RaceEngine {
 
     // Suspension pitch & roll + lights + wheel animation
     const targetPitch = (inp.brake * 0.045 - inp.throttle * 0.032) * (1 - (this.playerOwned.upgrades.suspension * 0.08));
-    const targetRoll = -inp.steer * speedNorm * 0.055;
+    const targetRoll = -activeSteer * speedNorm * 0.045;
     racer.pitch = THREE.MathUtils.damp(racer.pitch, targetPitch, 9, dt);
     racer.roll = THREE.MathUtils.damp(racer.roll, targetRoll, 9, dt);
 
-    this.applyCarTransformAndVisuals(racer, dt, inp.brake > 0.1, lightsOn);
+    this.lastPlayerBraking = inp.brake > 0.1;
+    this.applyCarTransformAndVisuals(racer, dt, this.lastPlayerBraking, lightsOn);
 
     // Audio synth
     this.audio.update(racer.rpm / racer.maxRpm, inp.throttle, skidIntensity, this.raceConfig.weather, true);
@@ -1042,47 +1161,124 @@ export class RaceEngine {
     // Lookahead point along track spline
     const { sample, index } = this.activeTrack.sampleClosest(racer.position, racer.trackHintIdx);
     racer.trackHintIdx = index;
-    const lookAheadU = (sample.u + 0.028) % 1;
-    const farLookAheadU = (sample.u + 0.065) % 1;
+    const lookAheadU = (sample.u + 0.026) % 1;
+    const midLookAheadU = (sample.u + 0.055) % 1;
+    const farLookAheadU = (sample.u + 0.09) % 1;
 
     this.activeTrack.sampleAtU(lookAheadU, _v1, _v2, _v3);
-    // Calculate corner sharpness using far tangent
     const nearTanX = _v2.x;
     const nearTanZ = _v2.z;
     const targetPos = _v1.clone().addScaledVector(_v3, racer.aiLaneOffset);
 
+    this.activeTrack.sampleAtU(midLookAheadU, _v1, _v2, _v3);
+    const midDot = nearTanX * _v2.x + nearTanZ * _v2.z;
     this.activeTrack.sampleAtU(farLookAheadU, _v1, _v2, _v3);
-    const cornerDot = nearTanX * _v2.x + nearTanZ * _v2.z;
-    const cornerSlowdown = THREE.MathUtils.clamp(cornerDot, 0.45, 1.0);
+    const farDot = nearTanX * _v2.x + nearTanZ * _v2.z;
+    const cornerDot = THREE.MathUtils.clamp(Math.min(midDot, farDot), 0.35, 1.0);
+    const turnCross = nearTanX * _v2.z - nearTanZ * _v2.x;
 
-    // Overtake / lane shifting + occasional realistic AI mistake
-    racer.aiMistakeTimer -= dt;
-    if (racer.aiMistakeTimer <= 0 && Math.random() < 0.004) {
-      racer.aiMistakeTimer = 1.6;
-      racer.aiTargetOffset = (Math.random() - 0.5) * (this.activeTrack.roadWidth * 0.68);
-    } else if (Math.random() < 0.015) {
-      racer.aiTargetOffset = (Math.random() - 0.5) * (this.activeTrack.roadWidth * 0.48);
+    // Trigger scheduled mechanical breakdown (mogok) or engine fire (terbakar)
+    if (racer.aiCondition === 'normal' && racer.aiFailureAtSec > 0 && this.raceElapsed >= racer.aiFailureAtSec) {
+      racer.aiCondition = racer.aiScheduledFailure;
     }
-    racer.aiLaneOffset = THREE.MathUtils.damp(racer.aiLaneOffset, racer.aiTargetOffset, 1.8, dt);
+
+    if (racer.aiCondition !== 'normal') {
+      // Pull off to the sandy roadside shoulder, slow down, and emit smoke/flames
+      const shoulderOffset = racer.aiFailureSide * (this.activeTrack.roadWidth * 0.5 + 3.2);
+      racer.aiLaneOffset = THREE.MathUtils.damp(racer.aiLaneOffset, shoulderOffset, 1.6, dt);
+      racer.speed = THREE.MathUtils.damp(
+        racer.speed,
+        0,
+        racer.aiCondition === 'terbakar' ? 1.1 : 0.65,
+        dt,
+      );
+
+      const dx = targetPos.x - racer.position.x;
+      const dz = targetPos.z - racer.position.z;
+      const targetHeading = Math.atan2(dx, dz);
+      const angleDiff = Math.atan2(Math.sin(targetHeading - racer.heading), Math.cos(targetHeading - racer.heading));
+      racer.steerAngle = THREE.MathUtils.clamp(angleDiff * 0.5, -0.32, 0.32);
+      if (racer.speed > 1.2) {
+        racer.heading += THREE.MathUtils.clamp(angleDiff, -1.8 * dt, 1.8 * dt);
+      }
+
+      racer.position.x += Math.sin(racer.heading) * racer.speed * dt;
+      racer.position.z += Math.cos(racer.heading) * racer.speed * dt;
+      racer.position.y = sample.point.y + 0.04;
+
+      if (Math.random() < 0.72) {
+        this.spawnSmoke(racer.position, racer.heading, racer.aiCondition === 'terbakar');
+      }
+      if (racer.aiCondition === 'terbakar' && Math.random() < 0.85) {
+        this.spawnFire(racer.position, racer.heading);
+      }
+
+      const hazardBlink = Math.sin(this.elapsed * 9) > 0;
+      const aiTrackYaw = Math.atan2(sample.tangent.x, sample.tangent.z);
+      const aiAlign = Math.cos(racer.heading - aiTrackYaw);
+      const aiSlopePitch = -Math.asin(THREE.MathUtils.clamp(sample.tangent.y * aiAlign, -0.45, 0.45));
+      racer.slopePitch = THREE.MathUtils.damp(racer.slopePitch, aiSlopePitch, 10, dt);
+      this.applyCarTransformAndVisuals(racer, dt, hazardBlink, lightsOn);
+      return;
+    }
+
+    // Check traffic directly ahead for overtaking + slipstream drafting on straights
+    let blockingAhead = false;
+    let slipstreamBoost = 1.0;
+    for (const other of this.racers) {
+      if (other.id === racer.id) continue;
+      const progDiff = other.totalProgress - racer.totalProgress;
+      if (progDiff > 0.002 && progDiff < 0.025) {
+        const dist = other.position.distanceTo(racer.position);
+        if (dist < 28 && cornerDot > 0.96) {
+          slipstreamBoost = 1.07;
+        }
+        if (dist < 15 && Math.abs(other.aiLaneOffset - racer.aiLaneOffset) < 2.8) {
+          blockingAhead = true;
+        }
+      }
+    }
+
+    // Dynamic racing line: hug apex on curves, shift to open lane when overtaking on straights
+    racer.aiMistakeTimer -= dt;
+    if (blockingAhead) {
+      racer.aiTargetOffset =
+        racer.aiLaneOffset >= 0 ? -this.activeTrack.roadWidth * 0.33 : this.activeTrack.roadWidth * 0.33;
+      racer.aiMistakeTimer = 1.2;
+    } else if (cornerDot < 0.96) {
+      // Lean smoothly toward inside apex of sweeping curve
+      racer.aiTargetOffset = THREE.MathUtils.clamp(
+        Math.sign(turnCross) * -this.activeTrack.roadWidth * 0.28,
+        -this.activeTrack.roadWidth * 0.36,
+        this.activeTrack.roadWidth * 0.36,
+      );
+    } else if (racer.aiMistakeTimer <= 0 && Math.random() < 0.02) {
+      racer.aiTargetOffset = (Math.random() - 0.5) * (this.activeTrack.roadWidth * 0.56);
+    }
+    racer.aiLaneOffset = THREE.MathUtils.damp(racer.aiLaneOffset, racer.aiTargetOffset, 2.2, dt);
 
     const weatherPenalty =
-      this.raceConfig.weather === 'storm' ? 0.82 : this.raceConfig.weather === 'rain' ? 0.89 : 1.0;
+      this.raceConfig.weather === 'storm' ? 0.84 : this.raceConfig.weather === 'rain' ? 0.9 : 1.0;
 
-    // Adaptive rubber-banding if difficulty is Adaptif
     let adaptiveMult = 1.0;
     if (this.raceConfig.difficulty === 'Adaptif' && this.playerRacer) {
       const gap = racer.totalProgress - this.playerRacer.totalProgress;
-      adaptiveMult = gap > 0.08 ? 0.91 : gap < -0.08 ? 1.07 : 1.0;
+      adaptiveMult = gap > 0.08 ? 0.92 : gap < -0.08 ? 1.07 : 1.0;
     }
 
-    const baseTop = (racer.spec.topSpeedKmh / 3.6) * racer.aiSkill * weatherPenalty * adaptiveMult;
-    const desiredSpeed = baseTop * (0.48 + 0.52 * Math.pow(cornerSlowdown, 2.2));
+    // Realistic speed variation: surge on straights, throttle modulation & braking through corners
+    const straightSurge = cornerDot > 0.965 ? 1.0 + Math.sin(this.elapsed * 0.75 + racer.aiSurgePhase) * 0.055 : 1.0;
+    const cornerSpeedFactor = 0.52 + 0.48 * Math.pow(cornerDot, 2.4);
+    const baseTop =
+      (racer.spec.topSpeedKmh / 3.6) * racer.aiSkill * weatherPenalty * adaptiveMult * slipstreamBoost * straightSurge;
+    const desiredSpeed = baseTop * cornerSpeedFactor;
 
-    const isBraking = racer.speed > desiredSpeed + 4;
+    const isBraking = racer.speed > desiredSpeed + 2.8;
     if (racer.speed < desiredSpeed) {
-      racer.speed += (14 + (racer.spec.hp / racer.spec.weightKg) * 18) * dt;
+      const accelBoost = cornerDot > 0.965 ? 1.15 : 0.92;
+      racer.speed += (14 + (racer.spec.hp / racer.spec.weightKg) * 18) * accelBoost * dt;
     } else {
-      racer.speed -= 24 * dt;
+      racer.speed -= (isBraking ? 26 : 12) * dt;
     }
 
     // Steer toward targetPos
@@ -1090,12 +1286,21 @@ export class RaceEngine {
     const dz = targetPos.z - racer.position.z;
     const targetHeading = Math.atan2(dx, dz);
     const angleDiff = Math.atan2(Math.sin(targetHeading - racer.heading), Math.cos(targetHeading - racer.heading));
-    racer.steerAngle = THREE.MathUtils.clamp(angleDiff * 0.7, -0.4, 0.4);
-    racer.heading += THREE.MathUtils.clamp(angleDiff, -2.5 * dt, 2.5 * dt);
+    racer.steerAngle = THREE.MathUtils.clamp(angleDiff * 0.65, -0.38, 0.38);
+    racer.heading += THREE.MathUtils.clamp(angleDiff, -2.2 * dt, 2.2 * dt);
 
     racer.position.x += Math.sin(racer.heading) * racer.speed * dt;
     racer.position.z += Math.cos(racer.heading) * racer.speed * dt;
     racer.position.y = sample.point.y + 0.04;
+
+    // Keep AI clear of barriers cleanly
+    const aiMaxHalf = this.activeTrack.roadWidth * 0.5 + 3.8;
+    if (Math.abs(sample.lateralOffset) > aiMaxHalf) {
+      const sign = Math.sign(sample.lateralOffset);
+      racer.position.x = sample.point.x + sample.right.x * sign * (aiMaxHalf - 0.3);
+      racer.position.z = sample.point.z + sample.right.z * sign * (aiMaxHalf - 0.3);
+      racer.speed *= 0.92;
+    }
 
     // AI Pit strategy in Endurance / longer races
     racer.tireWear = Math.max(15, racer.tireWear - dt * 0.35);
@@ -1257,13 +1462,78 @@ export class RaceEngine {
     (this.sparkPoints.geometry.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true;
   }
 
+  private spawnSmoke(origin: THREE.Vector3, heading: number, heavy: boolean): void {
+    const count = this.smokeLife.length;
+    const idx = this.smokeCursor % count;
+    this.smokeCursor++;
+    const fx = Math.sin(heading);
+    const fz = Math.cos(heading);
+    this.smokePositions[idx * 3 + 0] = origin.x + fx * 1.45 + (Math.random() - 0.5) * 0.55;
+    this.smokePositions[idx * 3 + 1] = origin.y + 0.72 + Math.random() * 0.25;
+    this.smokePositions[idx * 3 + 2] = origin.z + fz * 1.45 + (Math.random() - 0.5) * 0.55;
+
+    this.smokeVelocities[idx * 3 + 0] = (Math.random() - 0.5) * 1.5;
+    this.smokeVelocities[idx * 3 + 1] = (heavy ? 4.2 : 2.3) + Math.random() * 1.8;
+    this.smokeVelocities[idx * 3 + 2] = (Math.random() - 0.5) * 1.5;
+    this.smokeLife[idx] = heavy ? 1.8 : 1.2;
+  }
+
+  private spawnFire(origin: THREE.Vector3, heading: number): void {
+    const count = this.fireLife.length;
+    const idx = this.fireCursor % count;
+    this.fireCursor++;
+    const fx = Math.sin(heading);
+    const fz = Math.cos(heading);
+    this.firePositions[idx * 3 + 0] = origin.x + fx * 1.45 + (Math.random() - 0.5) * 0.6;
+    this.firePositions[idx * 3 + 1] = origin.y + 0.65 + Math.random() * 0.35;
+    this.firePositions[idx * 3 + 2] = origin.z + fz * 1.45 + (Math.random() - 0.5) * 0.6;
+
+    this.fireVelocities[idx * 3 + 0] = (Math.random() - 0.5) * 1.8;
+    this.fireVelocities[idx * 3 + 1] = 2.8 + Math.random() * 2.4;
+    this.fireVelocities[idx * 3 + 2] = (Math.random() - 0.5) * 1.8;
+    this.fireLife[idx] = 0.55 + Math.random() * 0.25;
+  }
+
+  private updateFailureParticles(dt: number): void {
+    const sCount = this.smokeLife.length;
+    for (let i = 0; i < sCount; i++) {
+      if (this.smokeLife[i] > 0) {
+        this.smokeLife[i] -= dt;
+        this.smokePositions[i * 3 + 0] += this.smokeVelocities[i * 3 + 0] * dt;
+        this.smokePositions[i * 3 + 1] += this.smokeVelocities[i * 3 + 1] * dt;
+        this.smokePositions[i * 3 + 2] += this.smokeVelocities[i * 3 + 2] * dt;
+      } else {
+        this.smokePositions[i * 3 + 1] = -999;
+      }
+    }
+    (this.smokePoints.geometry.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true;
+
+    const fCount = this.fireLife.length;
+    for (let i = 0; i < fCount; i++) {
+      if (this.fireLife[i] > 0) {
+        this.fireLife[i] -= dt;
+        this.firePositions[i * 3 + 0] += this.fireVelocities[i * 3 + 0] * dt;
+        this.firePositions[i * 3 + 1] += this.fireVelocities[i * 3 + 1] * dt;
+        this.firePositions[i * 3 + 2] += this.fireVelocities[i * 3 + 2] * dt;
+      } else {
+        this.firePositions[i * 3 + 1] = -999;
+      }
+    }
+    (this.firePoints.geometry.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true;
+  }
+
   private updateTireSpray(dt: number): void {
     const p = this.playerRacer;
     const isWet = this.raceConfig?.weather === 'rain' || this.raceConfig?.weather === 'storm';
-    const isDrifting = p ? Math.abs(p.lateralVel) > 3.2 : false;
+    const isDrifting = p ? Math.abs(p.lateralVel) > 2.8 : false;
+    let onSand = false;
+    if (p && this.activeTrack) {
+      const { sample } = this.activeTrack.sampleClosest(p.position, p.trackHintIdx);
+      onSand = Math.abs(sample.lateralOffset) > this.activeTrack.roadWidth * 0.5 + 1.1;
+    }
     const count = this.sprayPositions.length / 3;
 
-    if (p && Math.abs(p.speed) > 12 && (isWet || isDrifting)) {
+    if (p && Math.abs(p.speed) > 10 && (isWet || isDrifting || onSand)) {
       this.sprayPoints.visible = true;
       const fx = Math.sin(p.heading);
       const fz = Math.cos(p.heading);
@@ -1412,6 +1682,23 @@ export class RaceEngine {
     rivalScreenMarkers.sort((a, b) => a.dist - b.dist);
     if (rivalScreenMarkers.length > 4) rivalScreenMarkers.length = 4;
 
+    const pIdx = standings.findIndex((s) => s.isPlayer);
+    const nearbyRivals: Array<{ name: string; gapSec: number; ahead: boolean; position: number }> = [];
+    const candidateIndices = [pIdx - 1, pIdx + 1, pIdx + 2, pIdx - 2];
+    for (const ci of candidateIndices) {
+      if (nearbyRivals.length >= 2) break;
+      if (ci >= 0 && ci < standings.length && ci !== pIdx) {
+        const s = standings[ci];
+        const gapDiff = Math.abs(s.gapSec - playerStanding.gapSec);
+        nearbyRivals.push({
+          name: s.name,
+          gapSec: Number(gapDiff.toFixed(2)),
+          ahead: ci < pIdx,
+          position: s.position,
+        });
+      }
+    }
+
     this.onTelemetry({
       speedKmh: Math.round(Math.abs(this.playerRacer.speed) * 3.6),
       rpm: Math.round(this.playerRacer.rpm),
@@ -1453,7 +1740,9 @@ export class RaceEngine {
           isLeader: r.name === leaderId,
         })),
       nitroActive: this.playerNitroActive,
+      braking: this.lastPlayerBraking,
       rivalScreenMarkers,
+      nearbyRivals,
     });
   }
 
@@ -1473,6 +1762,14 @@ export class RaceEngine {
     }
     this.showroomDisposables = [];
     this.weatherRig.dispose();
+    this.sparkPoints.geometry.dispose();
+    (this.sparkPoints.material as THREE.Material).dispose();
+    this.sprayPoints.geometry.dispose();
+    (this.sprayPoints.material as THREE.Material).dispose();
+    this.smokePoints.geometry.dispose();
+    (this.smokePoints.material as THREE.Material).dispose();
+    this.firePoints.geometry.dispose();
+    (this.firePoints.material as THREE.Material).dispose();
     this.envTex.dispose();
     this.audio.dispose();
     this.renderer.dispose();

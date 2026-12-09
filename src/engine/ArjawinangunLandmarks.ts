@@ -745,23 +745,23 @@ export function addArjawinangunLandmarks(
 
   // Place all 7 iconic Arjawinangun landmarks distributed clearly around every lap:
   // Sector 1: Gereja GBI Bethel (left) & Kelenteng (right) facing each other like Photo 1!
-  tryPlace(0.08, -1, 14.5, halfW + 7.5, () => buildGerejaBethel(assets, maxAnisotropy));
-  tryPlace(0.09, 1, 13.5, halfW + 7.0, () => buildKelentengVihara(assets));
+  tryPlace(0.08, -1, 16.5, halfW + 10.5, () => buildGerejaBethel(assets, maxAnisotropy));
+  tryPlace(0.09, 1, 15.5, halfW + 10.0, () => buildKelentengVihara(assets));
 
   // Sector 2: Masjid Jami' Fadlullah Arjawinangun
-  tryPlace(0.22, 1, 18.0, halfW + 9.5, () => buildMasjidFadlullah(assets, maxAnisotropy));
+  tryPlace(0.22, 1, 20.5, halfW + 12.5, () => buildMasjidFadlullah(assets, maxAnisotropy));
 
   // Sector 3: Tugu Kuning Arjawinangun
-  tryPlace(0.36, -1, 10.5, halfW + 5.8, () => buildTuguKuning(assets));
+  tryPlace(0.36, -1, 12.5, halfW + 9.2, () => buildTuguKuning(assets));
 
   // Sector 4: Kantor Pos Arjawinangun 45162
-  tryPlace(0.51, 1, 14.0, halfW + 7.2, () => buildKantorPos(assets, maxAnisotropy));
+  tryPlace(0.51, 1, 16.0, halfW + 10.2, () => buildKantorPos(assets, maxAnisotropy));
 
   // Sector 5: Menara Air PDAM Arjawinangun
-  tryPlace(0.67, -1, 12.5, halfW + 6.5, () => buildMenaraAir(assets));
+  tryPlace(0.67, -1, 14.5, halfW + 9.5, () => buildMenaraAir(assets));
 
   // Sector 6: Kantor Telkom Arjawinangun + Tower
-  tryPlace(0.83, 1, 15.0, halfW + 7.8, () => buildKantorTelkom(assets, maxAnisotropy));
+  tryPlace(0.83, 1, 17.5, halfW + 10.8, () => buildKantorTelkom(assets, maxAnisotropy));
 
   return placed;
 }

@@ -463,6 +463,7 @@ export default function App() {
       {screen === 'racing' && (
         <RaceHUD
           telemetry={telemetry}
+          playerXp={profile.xp}
           paused={paused}
           muted={muted}
           manualGearbox={profile.manualGearbox}
@@ -484,6 +485,7 @@ export default function App() {
               Object.assign(engineRef.current.input, patch);
             }
           }}
+          onSetGyroSteer={(val: number) => engineRef.current?.setGyroSteer(val)}
           onRestartRace={() => startRaceWithConfig(raceConfig)}
           onExitToPaddock={handleExitToPaddock}
         />

@@ -954,3 +954,40 @@ export function createLandmarkSignTexture(
   return configureColorTexture(new THREE.CanvasTexture(canvas), maxAnisotropy);
 }
 
+export function createSandTexture(maxAnisotropy: number, isNight: boolean): THREE.CanvasTexture {
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = isNight ? '#5c4e3b' : '#cfb07a';
+  ctx.fillRect(0, 0, size, size);
+
+  // Wind-swept sand ripple bands
+  for (let y = 0; y < size; y += 8) {
+    ctx.fillStyle = (y / 8) % 2 === 0
+      ? (isNight ? 'rgba(255,245,220,0.04)' : 'rgba(255,248,230,0.12)')
+      : 'rgba(60,42,20,0.06)';
+    ctx.fillRect(0, y, size, 4);
+  }
+
+  // Fine mineral sand grains & pebbles
+  for (let i = 0; i < 9000; i++) {
+    const x = (((Math.sin(i * 19.13) * 43758.54) % 1 + 1) % 1) * size;
+    const y = (((Math.cos(i * 91.71) * 24634.63) % 1 + 1) % 1) * size;
+    const light = i % 3 === 0;
+    ctx.fillStyle = light
+      ? (isNight ? 'rgba(215,190,150,0.14)' : 'rgba(250,238,210,0.28)')
+      : (isNight ? 'rgba(35,26,18,0.22)' : 'rgba(120,90,50,0.18)');
+    ctx.fillRect(x, y, i % 7 === 0 ? 3 : 2, 2);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 95);
+  return configureColorTexture(tex, maxAnisotropy);
+}
+
+

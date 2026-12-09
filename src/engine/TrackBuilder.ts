@@ -5,6 +5,7 @@ import {
   createBuildingFacadeTexture,
   createCurbTexture,
   createGantryBannerTexture,
+  createSandTexture,
   createStartGridTexture,
 } from './ProceduralTextures';
 import { addArjawinangunLandmarks } from './ArjawinangunLandmarks';
@@ -86,6 +87,8 @@ export function build3DTrack(
   const curbUvs: number[] = [];
   const curbIndices: number[] = [];
 
+  const leftSandPos: number[] = [];
+  const rightSandPos: number[] = [];
   const leftWallPos: number[] = [];
   const rightWallPos: number[] = [];
   const leftSkirtPos: number[] = [];
@@ -110,29 +113,33 @@ export function build3DTrack(
     const curbW = 1.4;
     const lcx0 = lx - s.right.x * curbW;
     const lcz0 = lz - s.right.z * curbW;
-    leftCurbPos.push(lcx0, yRoad + 0.05, lcz0, lx, yRoad + 0.02, lz);
+    leftCurbPos.push(lcx0, yRoad + 0.04, lcz0, lx, yRoad + 0.02, lz);
 
     const rcx1 = rx + s.right.x * curbW;
     const rcz1 = rz + s.right.z * curbW;
-    rightCurbPos.push(rx, yRoad + 0.02, rz, rcx1, yRoad + 0.05, rcz1);
+    rightCurbPos.push(rx, yRoad + 0.02, rz, rcx1, yRoad + 0.04, rcz1);
     curbUvs.push(0, vCoord, 1, vCoord);
 
-    // Guardrail barriers (outer shoulder +3.0m) & solid embankment skirt beneath hills
-    const wallOff = halfW + 3.0;
+    // Sandy runoff shoulder outside curbs (from halfW + 1.4m to halfW + 6.5m)
+    const wallOff = halfW + 6.5;
     const lwx = s.point.x - s.right.x * wallOff;
     const lwz = s.point.z - s.right.z * wallOff;
     const rwx = s.point.x + s.right.x * wallOff;
     const rwz = s.point.z + s.right.z * wallOff;
+
+    leftSandPos.push(lwx, yRoad + 0.01, lwz, lcx0, yRoad + 0.02, lcz0);
+    rightSandPos.push(rcx1, yRoad + 0.02, rcz1, rwx, yRoad + 0.01, rwz);
+
+    // Guardrail barriers (outer edge of sandy shoulder +6.5m) & solid embankment skirt beneath hills
     leftWallPos.push(lwx, yRoad - 0.2, lwz, lwx, yRoad + 1.05, lwz);
     rightWallPos.push(rwx, yRoad - 0.2, rwz, rwx, yRoad + 1.05, rwz);
 
-    const skirtOff = halfW + 1.4;
-    const lsx = s.point.x - s.right.x * skirtOff;
-    const lsz = s.point.z - s.right.z * skirtOff;
-    const rsx = s.point.x + s.right.x * skirtOff;
-    const rsz = s.point.z + s.right.z * skirtOff;
-    leftSkirtPos.push(lsx, -1.5, lsz, lsx, yRoad + 0.02, lsz);
-    rightSkirtPos.push(rsx, yRoad + 0.02, rsz, rsx, -1.5, rsz);
+    const lsx = lwx;
+    const lsz = lwz;
+    const rsx = rwx;
+    const rsz = rwz;
+    leftSkirtPos.push(lsx, -1.5, lsz, lsx, yRoad + 0.01, lsz);
+    rightSkirtPos.push(rsx, yRoad + 0.01, rsz, rsx, -1.5, rsz);
 
     if (i < SEGMENTS) {
       const a = i * 2;
@@ -146,9 +153,11 @@ export function build3DTrack(
   }
 
   const isWet = weather === 'rain' || weather === 'storm';
+  const isNightRoad = track.environment === 'city-night' || track.environment === 'highway-night';
   const asphaltTex = createAsphaltTexture(maxAnisotropy, isWet);
   const curbTex = createCurbTexture(maxAnisotropy);
-  disposables.push(asphaltTex.map, asphaltTex.roughnessMap, asphaltTex.bumpMap, curbTex);
+  const sandTex = createSandTexture(maxAnisotropy, isNightRoad);
+  disposables.push(asphaltTex.map, asphaltTex.roughnessMap, asphaltTex.bumpMap, curbTex, sandTex);
 
   const roadGeo = new THREE.BufferGeometry();
   roadGeo.setAttribute('position', new THREE.Float32BufferAttribute(roadPositions, 3));
@@ -187,8 +196,26 @@ export function build3DTrack(
     disposables.push(cGeo);
   }
 
+  const sandMat = new THREE.MeshStandardMaterial({
+    map: sandTex,
+    roughness: 0.94,
+    metalness: 0.02,
+  });
+  disposables.push(sandMat);
+  for (const saPos of [leftSandPos, rightSandPos]) {
+    const saGeo = new THREE.BufferGeometry();
+    saGeo.setAttribute('position', new THREE.Float32BufferAttribute(saPos, 3));
+    saGeo.setAttribute('uv', new THREE.Float32BufferAttribute(curbUvs, 2));
+    saGeo.setIndex(curbIndices);
+    saGeo.computeVertexNormals();
+    const saMesh = new THREE.Mesh(saGeo, sandMat);
+    saMesh.receiveShadow = true;
+    group.add(saMesh);
+    disposables.push(saGeo);
+  }
+
   const wallMat = new THREE.MeshStandardMaterial({
-    color: track.environment === 'city-night' || track.environment === 'highway-night' ? 0x334155 : 0x7a8b99,
+    color: isNightRoad ? 0x334155 : 0x7a8b99,
     roughness: 0.58,
     metalness: 0.32,
     side: THREE.DoubleSide,
@@ -207,9 +234,9 @@ export function build3DTrack(
   }
 
   const embankmentMat = new THREE.MeshStandardMaterial({
-    color: track.environment === 'desert' ? 0x7c3f23 : track.environment === 'mountain' ? 0x2f3b33 : 0x333c48,
-    roughness: 0.9,
-    metalness: 0.08,
+    color: isNightRoad ? 0x4b4032 : 0xb59663,
+    roughness: 0.94,
+    metalness: 0.02,
     side: THREE.DoubleSide,
   });
   disposables.push(embankmentMat);
@@ -279,17 +306,13 @@ export function build3DTrack(
   group.add(pitApron);
   disposables.push(pitApronGeo, pitApronMat);
 
-  // 3. Extended Terrain Ground Plane (prevents floating island look)
+  // 3. Extended Sandy Terrain Ground Plane (prevents floating island look)
   const groundColor =
-    track.environment === 'desert'
-      ? 0xc27d48
-      : track.environment === 'coast'
-        ? 0x2f6f4e
-        : track.environment === 'mountain'
-          ? 0x284734
-          : track.environment === 'city-night' || track.environment === 'highway-night'
-            ? 0x0d121c
-            : 0x2c4a32;
+    track.environment === 'city-night' || track.environment === 'highway-night'
+      ? 0x3d362b
+      : track.environment === 'desert'
+        ? 0xc99c62
+        : 0xcab07e;
 
   const groundGeo = new THREE.PlaneGeometry(2400, 2400, 48, 48);
   groundGeo.rotateX(-Math.PI / 2);
@@ -451,7 +474,7 @@ export function build3DTrack(
     for (let i = 0; i < treeCount; i++) {
       const s = samples[(i * 6 + 1) % SEGMENTS];
       const side = i % 2 === 0 ? 1 : -1;
-      const dist = halfW + 11 + ((i * 19) % 42);
+      const dist = halfW + 15 + ((i * 19) % 42);
       const tx = s.point.x + s.right.x * side * dist;
       const tz = s.point.z + s.right.z * side * dist;
       const sc = nearLandmark(tx, tz, 16) ? 0.001 : 0.85 + ((i * 11) % 5) * 0.1;
