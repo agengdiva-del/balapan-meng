@@ -1,0 +1,12 @@
+{
+	"appId": "com.arjawinangun.racingpro",
+	"appName": "Arjawinangun Racing Pro",
+	"webDir": "dist",
+	"server": {
+		"androidScheme": "https"
+	},
+	"android": {
+		"allowMixedContent": true,
+		"backgroundColor": "#07090e"
+	}
+}

@@ -3,9 +3,13 @@ name: Build Android APK
 on:
   push:
     branches: [ main, master ]
+    tags: [ 'v*' ]
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-apk:
@@ -19,7 +23,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Setup Java JDK 21
         uses: actions/setup-java@v4
@@ -30,26 +34,73 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
         with:
-          packages: 'platform-tools'
+          packages: 'platforms/android-35 build-tools/35.0.0 platform-tools'
 
       - name: Install dependencies
-        run: npm install
+        run: npm install --legacy-peer-deps
 
-      - name: Build web assets
-        run: npm run build
+      - name: Ensure Capacitor Android packages
+        run: |
+          if [ ! -d "node_modules/@capacitor/android" ]; then
+            npm install @capacitor/core@7.6.11 @capacitor/cli@7.6.11 @capacitor/android@7.6.11 --legacy-peer-deps
+          fi
 
-      - name: Sync Capacitor Android
-        run: npx cap sync android
+      - name: TypeScript check & build web assets
+        run: |
+          npm run lint
+          npm run build
 
-      - name: Grant execute permission for gradlew
-        run: chmod +x android/gradlew
+      - name: Configure & sync Capacitor Android
+        run: |
+          if [ ! -f "capacitor.config.json" ]; then
+            cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.arjawinangun.racingpro",
+            "appName": "Arjawinangun Racing Pro",
+            "webDir": "dist",
+            "server": {
+              "androidScheme": "https"
+            },
+            "android": {
+              "allowMixedContent": true,
+              "backgroundColor": "#07090e"
+            }
+          }
+          EOF
+          fi
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
 
-      - name: Build Debug APK with Gradle
+      - name: Accept Android SDK licenses
+        run: |
+          if command -v sdkmanager >/dev/null 2>&1; then
+            yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          fi
+
+      - name: Build Installable APK with Gradle
         working-directory: android
-        run: ./gradlew assembleDebug
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Prepare APK output
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk Arjawinangun-Racing-Pro.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Arjawinangun-Racing-Pro-debug
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: Arjawinangun-Racing-Pro-APK
+          path: Arjawinangun-Racing-Pro.apk
+          retention-days: 30
+
+      - name: Publish GitHub Release APK
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'latest-apk' }}
+          name: Arjawinangun Racing Pro APK
+          files: Arjawinangun-Racing-Pro.apk
+          make_latest: true
